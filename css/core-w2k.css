@@ -1,0 +1,510 @@
+/* Estructura de escritorio Windows 2000, dispatcher, ventanas arrastrables y controles biselados */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Respeta siempre el atributo HTML hidden */
+[hidden] {
+  display: none !important;
+}
+
+/* Cabecera superior estilo barra de sistema y dispatcher W2K */
+.w2k-shell-header {
+  position: relative;
+  z-index: 800;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--c-lilac-pastel);
+  border-bottom: 2px solid var(--c-purple-abyss);
+  box-shadow: inset 0 2px 0 var(--c-lilac-light), inset 0 -2px 0 var(--c-lilac-shadow);
+}
+
+/* Título compacto del sistema en la barra del dispatcher */
+.w2k-brand-title {
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--c-mint-soft);
+  background: var(--c-purple-dark);
+  border-top: 2px solid var(--c-purple-abyss);
+  border-left: 2px solid var(--c-purple-abyss);
+  border-right: 2px solid var(--c-lilac-light);
+  border-bottom: 2px solid var(--c-lilac-light);
+}
+
+/* Dispatcher de ventanas tipo barra de tareas Windows 2000 */
+.w2k-dispatcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+/* Botones estándar y botones de tarea del dispatcher con bisel W2K */
+button,
+.w2k-btn,
+.w2k-task-btn {
+  font-family: var(--w2k-font-ui);
+  font-size: 12px;
+  color: var(--c-purple-abyss);
+  background: var(--c-lilac-pastel);
+  padding: 4px 10px;
+  border-radius: 0;
+  border-top: 2px solid var(--c-lilac-light);
+  border-left: 2px solid var(--c-lilac-light);
+  border-right: 2px solid var(--c-purple-dark);
+  border-bottom: 2px solid var(--c-purple-dark);
+  box-shadow: inset -1px -1px 0 var(--c-lilac-shadow), inset 1px 1px 0 #ffffff;
+  cursor: pointer;
+}
+
+/* Efecto hundido al presionar cualquier botón */
+button:active:not(:disabled) {
+  border-top-color: var(--c-purple-dark);
+  border-left-color: var(--c-purple-dark);
+  border-right-color: var(--c-lilac-light);
+  border-bottom-color: var(--c-lilac-light);
+  box-shadow: inset 1px 1px 0 var(--c-lilac-shadow);
+  transform: translate(1px, 1px);
+}
+
+/* Estado deshabilitado de botones */
+button:disabled {
+  color: var(--c-lilac-shadow);
+  cursor: not-allowed;
+}
+
+/* Botón del dispatcher cuando su ventana tiene el foco activo */
+.w2k-task-btn.is-focused,
+.w2k-task-btn[aria-pressed="true"] {
+  font-weight: bold;
+  background: linear-gradient(180deg, var(--c-lilac-light) 0%, var(--c-lilac-mid) 100%);
+  border-top-color: var(--c-purple-abyss);
+  border-left-color: var(--c-purple-abyss);
+  border-right-color: var(--c-lilac-light);
+  border-bottom-color: var(--c-lilac-light);
+  box-shadow: inset 2px 2px 0 var(--c-lilac-shadow), 0 0 0 1px var(--c-mint-bright);
+}
+
+/* Botón del dispatcher cuando la ventana está minimizada */
+.w2k-task-btn.is-minimized {
+  opacity: 0.85;
+  border-style: solid;
+  background: var(--c-lilac-mid);
+}
+
+/* Botón de reordenar ventanas en el extremo derecho */
+.w2k-reset-layout-btn {
+  margin-left: auto;
+}
+
+/* Área de escritorio donde flotan las ventanas */
+.w2k-desktop-area {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 760px;
+  padding: 16px;
+}
+
+/* Ventana flotante Windows 2000 movida por GPU sin provocar reflows al arrastrar */
+.w2k-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--win-w, min(740px, calc(100vw - 36px)));
+  transform: translate3d(var(--win-x, 18px), var(--win-y, 16px), 0);
+  contain: layout style;
+  background: var(--c-lilac-pastel);
+  border-top: 2px solid var(--c-lilac-light);
+  border-left: 2px solid var(--c-lilac-light);
+  border-right: 2px solid var(--c-purple-abyss);
+  border-bottom: 2px solid var(--c-purple-abyss);
+  box-shadow:
+    inset 1px 1px 0 #ffffff,
+    inset -1px -1px 0 var(--c-lilac-shadow),
+    5px 5px 0 var(--c-purple-abyss);
+  padding: 3px;
+}
+
+/* Activa capa GPU dedicada solo mientras el usuario arrastra o redimensiona */
+.w2k-window.is-interacting {
+  will-change: transform;
+  user-select: none;
+}
+
+/* Barra de título arrastrable de ventana W2K */
+.w2k-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  background: linear-gradient(90deg, var(--c-purple-panel) 0%, var(--c-lilac-shadow) 100%);
+  color: var(--c-lilac-light);
+  font-weight: bold;
+  font-size: 12px;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+/* Barra de título cuando la ventana tiene el foco */
+.w2k-window.is-focused .w2k-titlebar {
+  background: linear-gradient(90deg, var(--c-violet-electric) 0%, var(--c-purple-panel) 62%, var(--c-mint-dark) 100%);
+  color: #ffffff;
+  border-bottom: 1px solid var(--c-mint-bright);
+}
+
+/* Título dentro de la barra de ventana */
+.w2k-titlebar-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Contenedor de botones de control de ventana */
+.w2k-titlebar-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Botón compacto minimizar dentro de la barra de título */
+.w2k-win-btn {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  line-height: 16px;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* Contenido interno de cada ventana */
+.w2k-window-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Encabezado interno oculto visualmente pero accesible */
+.w2k-window-body > h2 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-purple-dark);
+  border-bottom: 1px solid var(--c-lilac-shadow);
+  padding-bottom: 4px;
+}
+
+/* Bloques fieldset con marco grabado y fondo sólido ligero estilo Windows 2000 */
+.w2k-window-body fieldset {
+  margin: 0;
+  padding: 10px;
+  border: 2px groove var(--c-lilac-light);
+  background: #efe4ff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Leyenda de cada fieldset */
+.w2k-window-body legend {
+  padding: 0 6px;
+  font-weight: bold;
+  color: var(--c-purple-dark);
+}
+
+/* Filas internas flexibles dentro de fieldsets */
+.w2k-window-body fieldset > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Base biselada hundida para texto, selectores y archivos estilo Windows 2000 */
+input[type="text"],
+select,
+input[type="file"] {
+  font-family: var(--w2k-font-ui);
+  font-size: 12px;
+  color: var(--c-purple-abyss);
+  background-color: var(--c-input-bg);
+  border-radius: 0;
+  border-top: 2px solid var(--c-purple-dark);
+  border-left: 2px solid var(--c-purple-dark);
+  border-right: 2px solid var(--c-lilac-light);
+  border-bottom: 2px solid var(--c-lilac-light);
+  box-shadow: inset 1px 1px 0 var(--c-lilac-shadow);
+  outline: none;
+}
+
+/* Campo de texto biselado Windows 2000 */
+input[type="text"] {
+  padding: 4px 6px;
+  min-height: 26px;
+  max-width: 100%;
+}
+
+/* Selector desplegable nativo con tapa derecha y flecha geométrica W2K */
+select {
+  --sel-cap-top: var(--c-lilac-light);
+  --sel-cap-bot: var(--c-lilac-pastel);
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 26px;
+  max-width: 100%;
+  padding: 3px 30px 3px 7px;
+  line-height: 1.35;
+  cursor: pointer;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22 width=%2210%22 height=%226%22 viewBox=%220 0 10 6%22%3E%3Cpath fill=%22%23140924%22 d=%22M1 1h8L5 5z%22%2F%3E%3C%2Fsvg%3E"),
+    linear-gradient(90deg, var(--c-purple-dark) 0 1px, #ffffff 1px 2px),
+    linear-gradient(180deg, #ffffff 0 1px, var(--sel-cap-top) 1px, var(--sel-cap-bot) calc(100% - 1px), var(--c-lilac-shadow) calc(100% - 1px) 100%);
+  background-position: right 5px center, right 20px center, right 0 center;
+  background-size: 10px 6px, 2px 100%, 20px 100%;
+  background-repeat: no-repeat;
+}
+
+/* Opciones desplegables con contraste claro y texto oscuro legible */
+select option {
+  font-family: var(--w2k-font-ui);
+  font-size: 12px;
+  color: var(--c-purple-abyss);
+  background-color: var(--c-input-bg);
+}
+
+/* Estado deshabilitado para selectores nativos */
+select:disabled {
+  --sel-cap-top: var(--c-lilac-pastel);
+  --sel-cap-bot: var(--c-lilac-mid);
+  color: var(--c-lilac-shadow);
+  background-color: var(--c-lilac-light);
+  cursor: not-allowed;
+}
+
+/* Selector de archivo integrado sin recortes de texto en contenedores flex */
+input[type="file"] {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 8px 3px 3px;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Botón interno del selector de archivo con bisel saliente W2K */
+input[type="file"]::file-selector-button {
+  font-family: var(--w2k-font-ui);
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--c-purple-abyss);
+  background-color: var(--c-lilac-pastel);
+  padding: 3px 10px;
+  margin: 0 8px 0 0;
+  border-radius: 0;
+  border-top: 2px solid var(--c-lilac-light);
+  border-left: 2px solid var(--c-lilac-light);
+  border-right: 2px solid var(--c-purple-dark);
+  border-bottom: 2px solid var(--c-purple-dark);
+  box-shadow: inset -1px -1px 0 var(--c-lilac-shadow), inset 1px 1px 0 #ffffff;
+  cursor: pointer;
+}
+
+/* Realce al pasar el cursor sobre selectores e inputs de archivo */
+select:hover:not(:disabled),
+input[type="file"]:hover:not(:disabled) {
+  --sel-cap-top: #ffffff;
+  --sel-cap-bot: var(--c-mint-soft);
+  border-top-color: var(--c-violet-electric);
+  border-left-color: var(--c-violet-electric);
+}
+
+/* Realce visual al pasar el cursor sobre el botón de selección de archivo */
+input[type="file"]::file-selector-button:hover {
+  background-color: var(--c-lilac-light);
+}
+
+/* Efecto hundido al presionar el botón del selector de archivo */
+input[type="file"]::file-selector-button:active {
+  border-top-color: var(--c-purple-dark);
+  border-left-color: var(--c-purple-dark);
+  border-right-color: var(--c-lilac-light);
+  border-bottom-color: var(--c-lilac-light);
+  box-shadow: inset 1px 1px 0 var(--c-lilac-shadow);
+}
+
+/* Resaltado de foco accesible en campos y controles W2K */
+input[type="text"]:focus,
+select:focus,
+input[type="file"]:focus,
+button:focus-visible {
+  outline: 2px solid var(--c-mint-bright);
+  outline-offset: 1px;
+}
+
+/* Contenedores colapsables de controles avanzados */
+details {
+  border-top: 2px solid var(--c-purple-dark);
+  border-left: 2px solid var(--c-purple-dark);
+  border-right: 2px solid var(--c-lilac-light);
+  border-bottom: 2px solid var(--c-lilac-light);
+  background: var(--c-lilac-light);
+  padding: 6px 8px;
+}
+
+/* Cabecera clicable de controles colapsables */
+summary {
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--c-purple-dark);
+  padding: 2px 0;
+}
+
+/* Separación interna cuando el bloque avanzado está abierto */
+details[open] > div {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Galería paginada de Wallhaven con fondo hundido */
+#whGallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+  padding: 8px;
+  min-height: 60px;
+  background: var(--c-purple-dark);
+  color: var(--c-lilac-light);
+  border-top: 2px solid var(--c-purple-abyss);
+  border-left: 2px solid var(--c-purple-abyss);
+  border-right: 2px solid var(--c-lilac-light);
+  border-bottom: 2px solid var(--c-lilac-light);
+}
+
+/* Tarjeta individual de resultado dentro de la galería */
+#whGallery > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--c-purple-panel);
+  border: 1px solid var(--c-lilac-shadow);
+}
+
+/* Miniatura de wallpaper dentro de la galería */
+#whGallery img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--c-mint-bright);
+}
+
+/* Tamaño visual adaptable del lienzo al expandir ventana sin recrear resolución interna */
+canvas {
+  width: 100%;
+  max-width: 880px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  display: block;
+  border-top: 2px solid var(--c-purple-abyss);
+  border-left: 2px solid var(--c-purple-abyss);
+  border-right: 2px solid var(--c-lilac-light);
+  border-bottom: 2px solid var(--c-lilac-light);
+  background: var(--c-purple-abyss);
+}
+
+/* Tirador de redimensionamiento en la esquina inferior derecha de cada ventana */
+.w2k-resize-grip {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0,
+    transparent 3px,
+    var(--c-lilac-shadow) 3px,
+    var(--c-lilac-shadow) 5px
+  );
+}
+
+/* Modal de progreso paso a paso con estética de diálogo W2K */
+dialog.w2k-modal {
+  width: min(440px, calc(100vw - 24px));
+  padding: 0;
+  border-radius: 0;
+  background: var(--c-lilac-pastel);
+  color: var(--c-purple-abyss);
+  border-top: 2px solid var(--c-lilac-light);
+  border-left: 2px solid var(--c-lilac-light);
+  border-right: 2px solid var(--c-purple-abyss);
+  border-bottom: 2px solid var(--c-purple-abyss);
+  box-shadow: 8px 8px 0 var(--c-purple-abyss);
+}
+
+/* Fondo oscuro traslúcido detrás del modal */
+dialog.w2k-modal::backdrop {
+  background: rgba(20, 9, 36, 0.72);
+}
+
+/* Barra de título del modal */
+.w2k-modal-titlebar {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: linear-gradient(90deg, var(--c-violet-electric) 0%, var(--c-mint-dark) 100%);
+  color: #ffffff;
+}
+
+/* Contenido interno del modal */
+.w2k-modal-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Barra de progreso del modal en morado oscuro y verde menta */
+#modalProgress {
+  width: 100%;
+  height: 18px;
+  border-radius: 0;
+  accent-color: var(--c-mint-bright);
+}
+
+/* Modo apilado en pantallas menores a 900px manteniendo controles del dispatcher */
+@media (max-width: 900px) {
+  .w2k-desktop-area {
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .w2k-window {
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+  }
+  .w2k-resize-grip {
+    display: none;
+  }
+}

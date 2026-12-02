@@ -1,0 +1,17 @@
+# Documentacion interna de desarrollo y especificaciones
+AGENT.md
+SPEC.md
+
+# Scripts internos de procesamiento y caches de Python
+tools/
+__pycache__/
+*.py[cod]
+
+# Archivos temporales del sistema y editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+.env
+.vscode/
+.idea/

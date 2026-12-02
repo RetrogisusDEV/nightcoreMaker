@@ -1,0 +1,392 @@
+/* Tokens cromáticos oficiales, fondo maximalista collage/dither y globo pixelado de la chibi */
+:root {
+  --c-purple-abyss: #140924;
+  --c-purple-dark: #24113d;
+  --c-purple-panel: #351a57;
+  --c-lilac-light: #f3eaff;
+  --c-lilac-pastel: #dcc7f5;
+  --c-lilac-mid: #bea0e6;
+  --c-lilac-shadow: #7f60a8;
+  --c-violet-electric: #8c2bff;
+  --c-violet-bright: #ae66ff;
+  --c-mint-bright: #2ef2b8;
+  --c-mint-soft: #8affdc;
+  --c-mint-dark: #0d8a65;
+  --c-alert-retro: #ff3b7f;
+  --c-input-bg: #faf5ff;
+  --w2k-font-ui: Tahoma, Verdana, "MS Sans Serif", Arial, sans-serif;
+  --w2k-font-pixel: "Lucida Console", "Courier New", monospace;
+}
+
+/* Fondo base ligero sin apilamientos costosos en body */
+body {
+  margin: 0;
+  padding: 0 0 150px 0;
+  min-height: 100vh;
+  font-family: var(--w2k-font-ui);
+  font-size: 13px;
+  color: var(--c-purple-abyss);
+  background-color: var(--c-purple-abyss);
+}
+
+/* Capa fija GPU con fondo maximalista WebP y respaldo en morado oscuro */
+.retro-collage-decor {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-color: var(--c-purple-abyss);
+  background-image:
+    linear-gradient(180deg, rgba(20, 9, 36, 0.28) 0%, rgba(20, 9, 36, 0.52) 100%),
+    url("../assets/bg/maximal-collage.webp");
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  transform: translateZ(0);
+}
+
+/* Botón destacado SHINE!!!! de Wallhaven */
+#whShineBtn {
+  background: linear-gradient(180deg, var(--c-violet-bright) 0%, var(--c-violet-electric) 100%);
+  color: #ffffff;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  border-top: 2px solid var(--c-mint-bright);
+  border-left: 2px solid var(--c-mint-bright);
+  border-right: 2px solid var(--c-purple-abyss);
+  border-bottom: 2px solid var(--c-purple-abyss);
+  text-shadow: 1px 1px 0 var(--c-purple-abyss);
+}
+
+/* Estado activo del botón SHINE!!!! */
+#whShineBtn:active {
+  border-top-color: var(--c-purple-abyss);
+  border-left-color: var(--c-purple-abyss);
+  border-right-color: var(--c-mint-bright);
+  border-bottom-color: var(--c-mint-bright);
+}
+
+/* Contenedor fijo inferior derecho para la mascota chibi y su globo pixelado */
+.chibi-companion {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  z-index: 950;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+/* Permite interacción solo sobre el globo y la mascota si se necesita seleccionar texto */
+.pixel-bubble,
+.chibi-stage {
+  pointer-events: auto;
+}
+
+/* Estructura base del globo de diálogo pixelado orientado hacia la chibi */
+.pixel-bubble {
+  --pixel-border: var(--c-purple-abyss);
+  --pixel-fill: var(--c-lilac-light);
+  --pixel-shadow: var(--c-lilac-mid);
+  --pixel-accent: var(--c-mint-bright);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 24px;
+  max-width: min(410px, calc(100vw - 140px));
+  min-width: 180px;
+}
+
+/* Variante visual del globo cuando hay aviso o error */
+.pixel-bubble[data-error="true"] {
+  --pixel-border: var(--c-alert-retro);
+  --pixel-fill: #ffe8f1;
+  --pixel-shadow: #f5bfd6;
+  --pixel-accent: var(--c-alert-retro);
+}
+
+/* Marco principal del globo pixelado con sombra sólida ligera */
+.pixel-bubble-frame {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 4px 4px 0 var(--c-purple-abyss);
+}
+
+/* Filas horizontales superior e inferior para simular esquinas escalonadas pixeladas */
+.pixel-edge-row {
+  display: flex;
+  align-items: stretch;
+  height: 4px;
+}
+
+/* Piezas de esquina pixeladas */
+.pixel-corner {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  background: transparent;
+}
+
+/* Peldaño horizontal del borde superior */
+.pixel-edge-top-bar {
+  flex: 1 1 auto;
+  height: 4px;
+  background: var(--pixel-border);
+  box-shadow: inset 0 -1px 0 var(--pixel-accent);
+}
+
+/* Peldaño horizontal del borde inferior */
+.pixel-edge-bottom-bar {
+  flex: 1 1 auto;
+  height: 4px;
+  background: var(--pixel-border);
+  box-shadow: inset 0 1px 0 var(--pixel-shadow);
+}
+
+/* Recorte visual pixelado en las cuatro esquinas */
+.pixel-corner-tl,
+.pixel-corner-tr,
+.pixel-corner-bl,
+.pixel-corner-br {
+  box-shadow: inset 0 0 0 2px transparent;
+}
+
+/* Cuerpo central adaptable del globo con bordes laterales en bloque */
+.pixel-bubble-middle {
+  display: flex;
+  align-items: stretch;
+  background: var(--pixel-fill);
+}
+
+/* Bordes laterales izquierdo y derecho de 4px */
+.pixel-side-left,
+.pixel-side-right {
+  width: 4px;
+  flex: 0 0 4px;
+  background: var(--pixel-border);
+}
+
+/* Luz interior izquierda y sombra interior derecha */
+.pixel-side-left {
+  box-shadow: 2px 0 0 var(--pixel-accent);
+}
+
+/* Sombra interior derecha del globo */
+.pixel-side-right {
+  box-shadow: -2px 0 0 var(--pixel-shadow);
+}
+
+/* Zona de texto adaptable dentro del globo pixelado */
+.pixel-bubble-content {
+  flex: 1 1 auto;
+  padding: 9px 12px;
+  background: var(--pixel-fill);
+  border-top: 2px solid #ffffff;
+  border-bottom: 2px solid var(--pixel-shadow);
+}
+
+/* Mensaje principal de estado de la aplicación dentro del globo */
+#statusBox {
+  margin: 0;
+  font-family: var(--w2k-font-pixel);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--c-purple-abyss);
+  overflow-wrap: anywhere;
+}
+
+/* Color de énfasis del texto cuando el globo muestra aviso */
+.pixel-bubble[data-error="true"] #statusBox {
+  color: #5e0828;
+  font-weight: bold;
+}
+
+/* Cola pixelada horizontal de 3 peldaños orientada hacia la mascota chibi */
+.pixel-bubble-tail {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-left: -6px;
+  position: relative;
+  z-index: 2;
+}
+
+/* Peldaño 1 de la cola del globo conectado al borde derecho */
+.pixel-tail-step-1 {
+  width: 8px;
+  height: 16px;
+  background: var(--pixel-fill);
+  border-top: 4px solid var(--pixel-border);
+  border-bottom: 4px solid var(--pixel-border);
+}
+
+/* Peldaño 2 de la cola del globo */
+.pixel-tail-step-2 {
+  width: 4px;
+  height: 10px;
+  background: var(--pixel-fill);
+  border-top: 3px solid var(--pixel-border);
+  border-bottom: 3px solid var(--pixel-border);
+}
+
+/* Punta de la cola pixelada mirando hacia la chibi */
+.pixel-tail-step-3 {
+  width: 4px;
+  height: 4px;
+  background: var(--pixel-border);
+}
+
+/* Escenario para el sprite de la mascota chibi */
+.chibi-stage {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Contenedor transparente reducido un 20% para el sprite ligero de la chibi */
+.chibi-avatar-slot {
+  width: 94px;
+  height: 122px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* Marcador visible únicamente si falla o falta todo sprite de respaldo */
+#chibiPlaceholderLabel {
+  width: 77px;
+  height: 77px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-purple-panel);
+  border-top: 2px solid var(--c-mint-bright);
+  border-left: 2px solid var(--c-mint-bright);
+  border-right: 2px solid var(--c-violet-electric);
+  border-bottom: 2px solid var(--c-violet-electric);
+  box-shadow: 4px 4px 0 var(--c-purple-abyss);
+  color: var(--c-mint-soft);
+  font-family: var(--w2k-font-pixel);
+  font-size: 10px;
+  text-align: center;
+  padding: 6px;
+}
+
+/* Ajuste del marcador cuando el globo está en estado de alerta */
+.chibi-companion[data-mood="alert"] #chibiPlaceholderLabel {
+  border-top-color: var(--c-alert-retro);
+  border-left-color: var(--c-alert-retro);
+}
+
+/* Sprite transparente ligero de la mascota chibi reducido un 20% */
+#chibiSprite {
+  width: auto;
+  height: 100%;
+  max-width: 94px;
+  max-height: 122px;
+  object-fit: contain;
+  display: block;
+}
+
+/* Contenedor base para la animación de ola de letras fx-wave */
+.fx-wave {
+  display: inline-block;
+  white-space: pre-wrap;
+}
+
+/* Letra individual animada por onda vertical escalonada en fx-wave */
+.fx-wave-char {
+  display: inline-block;
+  animation: nc-fx-wave 1.2s ease-in-out infinite;
+  animation-delay: calc(var(--char-i, 0) * 0.06s);
+}
+
+/* Respaldo en ola suave antes de dividir caracteres en fx-wave */
+.fx-wave:not([data-wave-ready="true"]) {
+  animation: nc-fx-wave 1.2s ease-in-out infinite;
+}
+
+/* Definición de fotogramas para la ola de letras fx-wave */
+@keyframes nc-fx-wave {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* Animación de espectro arcoíris para palabras clave en fx-rainbow */
+.fx-rainbow {
+  --fx-rainbow-grad: linear-gradient(
+    90deg,
+    #8c2bff 0%,
+    #ff3b7f 20%,
+    #d97706 40%,
+    #0d8a65 60%,
+    #2563eb 80%,
+    #8c2bff 100%
+  );
+  display: inline-block;
+  font-weight: bold;
+  background-image: var(--fx-rainbow-grad);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  text-shadow: none;
+  animation: nc-fx-rainbow 2.6s linear infinite;
+}
+
+/* Variante luminosa de fx-rainbow sobre botones y barras oscuras */
+.w2k-brand-title .fx-rainbow,
+#whShineBtn .fx-rainbow {
+  --fx-rainbow-grad: linear-gradient(
+    90deg,
+    #2ef2b8 0%,
+    #8affdc 20%,
+    #ffe66d 40%,
+    #ff7eb6 60%,
+    #ae66ff 80%,
+    #2ef2b8 100%
+  );
+}
+
+/* Definición de fotogramas para el desplazamiento de espectro fx-rainbow */
+@keyframes nc-fx-rainbow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+/* Adaptación en pantallas angostas para que el globo no tape botones */
+@media (max-width: 720px) {
+  body {
+    padding-bottom: 22px;
+  }
+  .chibi-companion {
+    position: static;
+    margin: 12px;
+    max-width: none;
+    justify-content: flex-end;
+  }
+  .pixel-bubble {
+    max-width: calc(100% - 102px);
+    margin-bottom: 18px;
+  }
+}

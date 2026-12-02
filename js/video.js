@@ -1,0 +1,990 @@
+/* Apartado experimental de video: hardware, canvas reactivo, efectos y MediaRecorder */
+(function () {
+  window.NC = window.NC || {};
+
+  const QUALITY_MAP = {
+    '480p': { width: 854, height: 480, bitrate: 1500000 },
+    '720p': { width: 1280, height: 720, bitrate: 3000000 },
+    '1080p': { width: 1920, height: 1080, bitrate: 5500000 }
+  };
+
+  const MAX_VIDEO_WARN_SECONDS = 600;
+  const MAX_VIDEO_LIMIT_SECONDS = 1800;
+  const freqBins = new Uint8Array(64);
+
+  let processedBgCanvas = null;
+  let lastBgImageRef = null;
+  let lastBgBrightness = 100;
+  let lastBgContrast = 100;
+  let cachedVignetteGrad = null;
+  let cachedVignetteW = 0;
+  let cachedVignetteH = 0;
+
+  let previewRafId = null;
+  let previewSource = null;
+  let previewEffects = null;
+  let previewAnalyser = null;
+  let previewGain = null;
+
+  let recordRafId = null;
+  let recordIntervalId = null;
+  let recordProgressTimerId = null;
+  let activeRecorder = null;
+  let activeRecordStream = null;
+  let activeRecordSource = null;
+  let activeRecordEffects = null;
+  let activeRecordAnalyser = null;
+  let activeRecordMonitorGain = null;
+  let activeRecordDest = null;
+
+  /* Aplica la calidad elegida al select y a la resolución real del canvas */
+  function applyQualitySelection(qualityKey, updateSelectEl) {
+    const spec = QUALITY_MAP[qualityKey] || QUALITY_MAP['720p'];
+    const normalizedKey = QUALITY_MAP[qualityKey] ? qualityKey : '720p';
+    window.NC.state.videoQuality = normalizedKey;
+
+    const selectEl = document.getElementById('videoQualitySelect');
+    if (updateSelectEl && selectEl) {
+      selectEl.value = normalizedKey;
+    }
+
+    const canvas = document.getElementById('videoCanvas');
+    if (canvas && (canvas.width !== spec.width || canvas.height !== spec.height)) {
+      canvas.width = spec.width;
+      canvas.height = spec.height;
+    }
+
+    drawFrame(previewAnalyser || activeRecordAnalyser || null);
+  }
+
+  /* Detecta memoria y núcleos del equipo para recomendar 480p, 720p o 1080p */
+  function detectHardwareQuality(memOverride, coresOverride) {
+    let mem = null;
+    let cores = null;
+
+    if (memOverride !== undefined) {
+      mem = typeof memOverride === 'number' && Number.isFinite(memOverride) ? memOverride : null;
+    } else {
+      try {
+        mem = typeof navigator.deviceMemory === 'number' && Number.isFinite(navigator.deviceMemory)
+          ? navigator.deviceMemory
+          : null;
+      } catch (err) {
+        mem = null;
+      }
+    }
+
+    if (coresOverride !== undefined) {
+      cores = typeof coresOverride === 'number' && Number.isFinite(coresOverride) ? coresOverride : null;
+    } else {
+      try {
+        cores = typeof navigator.hardwareConcurrency === 'number' && Number.isFinite(navigator.hardwareConcurrency)
+          ? navigator.hardwareConcurrency
+          : null;
+      } catch (err) {
+        cores = null;
+      }
+    }
+
+    let recommended = '720p';
+    let message = '';
+
+    if (mem === null && cores === null) {
+      recommended = '720p';
+      message = 'No pudimos adivinar la potencia de tu PC, así que te dejamos 720p que va de lujo casi siempre :D Si notas tirones, bájalo a 480p.';
+    } else if ((mem !== null && mem <= 4) || (cores !== null && cores <= 4)) {
+      recommended = '480p';
+      message = 'buen cacharro bro, pero no se vaya a morir hoy XDDD — Te dejamos 480p estilo clásico para que vaya suavecito (puedes cambiarlo arriba si te animas).';
+    } else if (cores !== null && cores >= 8 && (mem === null || mem >= 8)) {
+      recommended = '1080p';
+      message = '¡Tremenda nave tienes bro! :D Te pusimos 1080p para que el video salga bien nítido.';
+    } else {
+      recommended = '720p';
+      message = 'Tu PC se ve bastante bien bro :D Te dejamos 720p para que grabe fluido y con buena calidad.';
+    }
+
+    applyQualitySelection(recommended, true);
+
+    const hintEl = document.getElementById('hardwareHint');
+    if (hintEl) {
+      hintEl.textContent = message;
+    }
+
+    return {
+      recommended: recommended,
+      message: message
+    };
+  }
+
+  /* Resuelve qué AudioBuffer, velocidad y efectos usará el apartado de video */
+  function resolveVideoAudioTrack() {
+    const state = window.NC.state;
+    if (state.videoAudioMode === 'custom') {
+      return {
+        buffer: state.videoCustomBuffer,
+        rate: 1.0,
+        useTab1Effects: false,
+        label: state.videoCustomName ? state.videoCustomName + ' (1.00x)' : 'Ninguno cargado en modo personalizado'
+      };
+    }
+
+    const effectiveRate = state.videoUseTab1Rate ? state.playbackRate : 1.0;
+    return {
+      buffer: state.audioBuffer,
+      rate: effectiveRate,
+      useTab1Effects: state.videoUseTab1Rate,
+      label: state.audioBuffer
+        ? state.audioFileName + ' (reutilizado a ' + effectiveRate.toFixed(2) + 'x)'
+        : 'Usando el de Pestaña 1 (ninguno cargado todavía)'
+    };
+  }
+
+  /* Actualiza el resumen visible de la pista de audio elegida para el video */
+  function refreshAudioSummary() {
+    const infoEl = document.getElementById('videoAudioInfo');
+    if (!infoEl) {
+      return;
+    }
+    const track = resolveVideoAudioTrack();
+    infoEl.textContent = track.label;
+  }
+
+  /* Prellena "nightcore - [canción]" en Pestaña 2 respetando ediciones manuales posteriores */
+  function syncSuggestedVideoName(forceReset) {
+    const state = window.NC.state;
+    const ui = window.NC.ui;
+    const inputEl = document.getElementById('videoFileNameInput');
+
+    if (forceReset) {
+      state.videoNameEdited = false;
+    }
+    if (!inputEl || state.videoNameEdited) {
+      return;
+    }
+
+    const sourceName = state.videoAudioMode === 'custom' ? state.videoCustomName : state.audioFileName;
+    if (sourceName) {
+      inputEl.value = ui.buildNightcoreOutputName(sourceName);
+    } else if (forceReset) {
+      inputEl.value = 'nightcore - mi cancion';
+    }
+
+    if (forceReset) {
+      ui.setStatus('Nombre del video restaurado al formato sugerido :D', false);
+    }
+  }
+
+  /* Decodifica un audio personalizado subido directamente en la Pestaña 2 */
+  async function loadCustomVideoAudio(file) {
+    const state = window.NC.state;
+    const ui = window.NC.ui;
+
+    if (!window.NC.audio || typeof window.NC.audio.validateAndDecodeAudioFile !== 'function') {
+      ui.setStatus('Falta cargar el reproductor de canciones para preparar esta pista x_x', true);
+      return;
+    }
+
+    ui.setStatus('Cargando esa canción para el video, aguanta un seg...', false);
+    try {
+      const result = await window.NC.audio.validateAndDecodeAudioFile(file);
+      state.videoCustomBuffer = result.buffer;
+      state.videoCustomName = file.name;
+      refreshAudioSummary();
+      syncSuggestedVideoName(false);
+      ui.setStatus('¡Canción "' + file.name + '" lista para el video! :D', false);
+    } catch (err) {
+      ui.setStatus(err.message || 'No pudimos cargar esa canción para el video x_x Prueba con otro archivo.', true);
+    }
+  }
+
+  /* Actualiza las etiquetas numéricas de los controles avanzados de video */
+  function updateVideoAdvancedUi() {
+    const state = window.NC.state;
+    const fxEl = document.getElementById('fxIntensityValue');
+    const briEl = document.getElementById('brightnessValue');
+    const conEl = document.getElementById('contrastValue');
+    const vigEl = document.getElementById('vignetteValue');
+
+    if (fxEl) {
+      fxEl.textContent = Math.round(state.videoFxIntensity) + '%';
+    }
+    if (briEl) {
+      briEl.textContent = Math.round(state.videoBrightness) + '%';
+    }
+    if (conEl) {
+      conEl.textContent = Math.round(state.videoContrast) + '%';
+    }
+    if (vigEl) {
+      vigEl.textContent = Math.round(state.videoVignette) + '%';
+    }
+  }
+
+  /* Pre-renderiza brillo y contraste en un canvas offscreen solo cuando cambian */
+  function rebuildProcessedBackground() {
+    const state = window.NC.state;
+    const img = state.selectedImage;
+    lastBgImageRef = img;
+    lastBgBrightness = state.videoBrightness;
+    lastBgContrast = state.videoContrast;
+
+    if (!img || (state.videoBrightness === 100 && state.videoContrast === 100)) {
+      processedBgCanvas = null;
+      return;
+    }
+
+    const naturalW = img.naturalWidth || img.width;
+    const naturalH = img.naturalHeight || img.height;
+    if (!naturalW || !naturalH) {
+      processedBgCanvas = null;
+      return;
+    }
+
+    const scale = Math.min(1, 1920 / Math.max(naturalW, naturalH));
+    const targetW = Math.max(1, Math.round(naturalW * scale));
+    const targetH = Math.max(1, Math.round(naturalH * scale));
+
+    try {
+      if (!processedBgCanvas) {
+        processedBgCanvas = document.createElement('canvas');
+      }
+      processedBgCanvas.width = targetW;
+      processedBgCanvas.height = targetH;
+      const offCtx = processedBgCanvas.getContext('2d');
+      offCtx.filter = 'brightness(' + state.videoBrightness + '%) contrast(' + state.videoContrast + '%)';
+      offCtx.drawImage(img, 0, 0, targetW, targetH);
+      offCtx.filter = 'none';
+    } catch (err) {
+      console.warn('No se pudo preprocesar brillo/contraste:', err);
+      processedBgCanvas = null;
+    }
+  }
+
+  /* Actualiza un ajuste visual avanzado de video y redibuja el canvas */
+  function setVisualSetting(settingName, rawVal) {
+    const state = window.NC.state;
+    const num = Math.round(Number(rawVal));
+    if (!Number.isFinite(num)) {
+      return;
+    }
+
+    if (settingName === 'intensity') {
+      state.videoFxIntensity = Math.min(200, Math.max(0, num));
+    } else if (settingName === 'brightness') {
+      state.videoBrightness = Math.min(150, Math.max(50, num));
+      rebuildProcessedBackground();
+    } else if (settingName === 'contrast') {
+      state.videoContrast = Math.min(150, Math.max(50, num));
+      rebuildProcessedBackground();
+    } else if (settingName === 'vignette') {
+      state.videoVignette = Math.min(100, Math.max(0, num));
+    }
+
+    updateVideoAdvancedUi();
+    drawFrame(previewAnalyser || activeRecordAnalyser || null);
+  }
+
+  /* Restaura los controles avanzados de video a valores ligeros por defecto */
+  function resetAdvancedControls() {
+    const state = window.NC.state;
+    const ui = window.NC.ui;
+
+    state.videoFxIntensity = 100;
+    state.videoBrightness = 100;
+    state.videoContrast = 100;
+    state.videoVignette = 0;
+    state.videoPreferredMime = 'auto';
+
+    if (ui.fxIntensityController) {
+      ui.fxIntensityController.syncValue(100);
+    }
+    if (ui.brightnessController) {
+      ui.brightnessController.syncValue(100);
+    }
+    if (ui.contrastController) {
+      ui.contrastController.syncValue(100);
+    }
+    if (ui.vignetteController) {
+      ui.vignetteController.syncValue(0);
+    }
+
+    const formatSelect = document.getElementById('videoFormatSelect');
+    if (formatSelect) {
+      formatSelect.value = 'auto';
+    }
+
+    rebuildProcessedBackground();
+    updateVideoAdvancedUi();
+    drawFrame(previewAnalyser || activeRecordAnalyser || null);
+    ui.setStatus('Controles avanzados de video restaurados a valores ligeros :D', false);
+  }
+
+  /* Devuelve la lista ordenada de formatos y códecs soportados por MediaRecorder */
+  function getSupportedVideoFormats() {
+    if (typeof window.MediaRecorder === 'undefined' || typeof window.MediaRecorder.isTypeSupported !== 'function') {
+      return [];
+    }
+
+    const candidates = [
+      { mime: 'video/webm;codecs=vp9,opus', label: 'Video .WEBM (Alta calidad - recomendado)' },
+      { mime: 'video/webm;codecs=vp8,opus', label: 'Video .WEBM (Ligero para PCs modestas)' },
+      { mime: 'video/webm', label: 'Video .WEBM (Estándar)' },
+      { mime: 'video/mp4;codecs=avc1,mp4a', label: 'Video .MP4 (Compatible directo)' },
+      { mime: 'video/mp4', label: 'Video .MP4 (Estándar)' }
+    ];
+
+    const supported = [];
+    for (let i = 0; i < candidates.length; i += 1) {
+      try {
+        if (window.MediaRecorder.isTypeSupported(candidates[i].mime)) {
+          supported.push(candidates[i]);
+        }
+      } catch (err) {
+        console.warn('Error consultando isTypeSupported:', err);
+      }
+    }
+    return supported;
+  }
+
+  /* Inicializa el selector de formatos nativos y la nota explicativa de compatibilidad */
+  function initSupportedVideoFormats() {
+    const selectEl = document.getElementById('videoFormatSelect');
+    const hintEl = document.getElementById('videoFormatHint');
+    const supported = getSupportedVideoFormats();
+
+    if (selectEl) {
+      selectEl.innerHTML = '';
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'auto';
+      autoOpt.textContent = supported.length > 0
+        ? 'Automático (' + supported[0].label + ')'
+        : 'Este navegador no puede grabar video todavía';
+      selectEl.appendChild(autoOpt);
+
+      for (let i = 0; i < supported.length; i += 1) {
+        const opt = document.createElement('option');
+        opt.value = supported[i].mime;
+        opt.textContent = supported[i].label;
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = 'auto';
+    }
+
+    if (hintEl) {
+      if (supported.length === 0) {
+        hintEl.textContent = 'Uy bro, este navegador no permite grabar videos directamente x_x Prueba abriendo la página en Chrome o Edge recientes.';
+      } else {
+        const hasMp4 = supported.some(function (item) {
+          return item.mime.indexOf('mp4') !== -1;
+        });
+        hintEl.textContent = hasMp4
+          ? 'Tip amigo: Guardamos directo en .WEBM por defecto (o .MP4 si lo eliges arriba) sin conversiones pesadas, así tu PC va ligerito y no se congela :D'
+          : 'Tip amigo: Tu video se guarda directo en .WEBM para que tu PC vaya fresquito y sin trabarse con conversiones pesadas :D Lo puedes ver en VLC, en el navegador o subirlo directo a YouTube.';
+      }
+    }
+  }
+
+  /* Guarda el formato preferido elegido entre los códecs nativos soportados */
+  function setPreferredMime(mimeValue) {
+    window.NC.state.videoPreferredMime = mimeValue || 'auto';
+  }
+
+  /* Busca el códec nativo elegido o el primero disponible priorizando WebM */
+  function pickSupportedVideoMime() {
+    const supported = getSupportedVideoFormats();
+    if (supported.length === 0) {
+      return '';
+    }
+    const preferred = window.NC.state.videoPreferredMime;
+    if (preferred && preferred !== 'auto') {
+      const match = supported.find(function (item) {
+        return item.mime === preferred;
+      });
+      if (match) {
+        return match.mime;
+      }
+    }
+    return supported[0].mime;
+  }
+
+  /* Dibuja el fondo en modo cover dentro del canvas con pulso suave por graves */
+  function drawBackgroundCover(ctx, canvas, imgSource, scaleFactor) {
+    const imgW = imgSource.naturalWidth || imgSource.width;
+    const imgH = imgSource.naturalHeight || imgSource.height;
+    if (!imgW || !imgH) {
+      return;
+    }
+    const baseScale = Math.max(canvas.width / imgW, canvas.height / imgH) * scaleFactor;
+    const drawW = imgW * baseScale;
+    const drawH = imgH * baseScale;
+    const drawX = (canvas.width - drawW) / 2;
+    const drawY = (canvas.height - drawH) / 2;
+    ctx.drawImage(imgSource, drawX, drawY, drawW, drawH);
+  }
+
+  /* Dibuja la viñeta suave reutilizando un gradiente cacheado por resolución */
+  function drawVignette(ctx, canvas, amountPercent) {
+    if (amountPercent <= 0) {
+      return;
+    }
+    if (!cachedVignetteGrad || cachedVignetteW !== canvas.width || cachedVignetteH !== canvas.height) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const outerR = Math.hypot(cx, cy);
+      const grad = ctx.createRadialGradient(cx, cy, outerR * 0.35, cx, cy, outerR);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.85)');
+      cachedVignetteGrad = grad;
+      cachedVignetteW = canvas.width;
+      cachedVignetteH = canvas.height;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, amountPercent / 100));
+    ctx.fillStyle = cachedVignetteGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+
+  /* Dibuja un fotograma del canvas con imagen ajustada, viñeta, barras reactivas y etiqueta */
+  function drawFrame(analyserNode) {
+    const canvas = document.getElementById('videoCanvas');
+    if (!canvas) {
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+
+    const state = window.NC.state;
+    if (
+      state.selectedImage !== lastBgImageRef ||
+      state.videoBrightness !== lastBgBrightness ||
+      state.videoContrast !== lastBgContrast
+    ) {
+      rebuildProcessedBackground();
+    }
+
+    let bassEnergy = 0;
+    if (analyserNode) {
+      analyserNode.getByteFrequencyData(freqBins);
+      let bassSum = 0;
+      for (let i = 0; i < 8; i += 1) {
+        bassSum += freqBins[i];
+      }
+      bassEnergy = bassSum / (8 * 255);
+    } else {
+      freqBins.fill(0);
+    }
+
+    const fxFactor = Math.max(0, Math.min(2, state.videoFxIntensity / 100));
+    ctx.fillStyle = '#111118';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const drawSource = processedBgCanvas || state.selectedImage;
+    if (drawSource) {
+      try {
+        drawBackgroundCover(ctx, canvas, drawSource, 1 + bassEnergy * 0.04 * fxFactor);
+      } catch (err) {
+        ctx.fillStyle = '#222233';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    } else {
+      ctx.fillStyle = '#e0e0e0';
+      ctx.font = Math.max(16, Math.round(canvas.height * 0.04)) + 'px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Elige un fondo de Wallhaven arriba o sube una imagen de tu PC :D', canvas.width / 2, canvas.height / 2);
+    }
+
+    drawVignette(ctx, canvas, state.videoVignette);
+
+    if (fxFactor > 0) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(0, canvas.height * 0.72, canvas.width, canvas.height * 0.28);
+
+      const barCount = 32;
+      const marginX = canvas.width * 0.08;
+      const usableW = canvas.width - marginX * 2;
+      const slotW = usableW / barCount;
+      const barW = Math.max(2, slotW * 0.65);
+      const maxBarH = canvas.height * 0.22 * fxFactor;
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      for (let i = 0; i < barCount; i += 1) {
+        const binVal = freqBins[i] / 255;
+        const barH = Math.max(4, Math.min(canvas.height * 0.45, binVal * maxBarH));
+        const x = marginX + i * slotW;
+        const y = canvas.height - canvas.height * 0.04 - barH;
+        ctx.fillRect(x, y, barW, barH);
+      }
+    }
+
+    const track = resolveVideoAudioTrack();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillRect(16, 16, Math.min(canvas.width - 32, 680), 40);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = Math.max(14, Math.round(canvas.height * 0.032)) + 'px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Nightcore: ' + track.label, 28, 42);
+  }
+
+  /* Detiene la vista previa de video y libera sus nodos y timers */
+  function stopPreview() {
+    if (previewRafId !== null) {
+      window.cancelAnimationFrame(previewRafId);
+      previewRafId = null;
+    }
+    if (previewSource) {
+      previewSource.onended = null;
+      try {
+        previewSource.stop();
+      } catch (err) {
+        console.warn('Preview source ya detenido:', err);
+      }
+      try {
+        previewSource.disconnect();
+      } catch (err) {
+        console.warn('Preview source ya desconectado:', err);
+      }
+      previewSource = null;
+    }
+    if (previewEffects) {
+      previewEffects.dispose();
+      previewEffects = null;
+    }
+    if (previewAnalyser) {
+      try {
+        previewAnalyser.disconnect();
+      } catch (err) {
+        console.warn('Preview analyser ya desconectado:', err);
+      }
+      previewAnalyser = null;
+    }
+    if (previewGain) {
+      try {
+        previewGain.disconnect();
+      } catch (err) {
+        console.warn('Preview gain ya desconectado:', err);
+      }
+      previewGain = null;
+    }
+    window.NC.state.isVideoPreviewing = false;
+    drawFrame(null);
+  }
+
+  /* Inicia la vista previa en vivo en canvas sincronizada con el audio y efectos elegidos */
+  async function startPreview() {
+    const state = window.NC.state;
+    const ui = window.NC.ui;
+
+    if (state.isRecordingVideo) {
+      ui.setStatus('Ya estamos grabando un video ahora mismo, bro ;) Espera a que termine o cancélalo primero.', true);
+      return;
+    }
+
+    const track = resolveVideoAudioTrack();
+    if (!track.buffer) {
+      ui.setStatus('Sube primero una canción en la Pestaña 1 o en la Pestaña 2 para ver la vista previa :D', true);
+      return;
+    }
+
+    if (state.isPlaying && window.NC.audio && typeof window.NC.audio.stop === 'function') {
+      window.NC.audio.stop(true);
+    }
+    stopPreview();
+
+    try {
+      const ctx = await window.NC.audio.ensureAudioContext();
+      const source = ctx.createBufferSource();
+      source.buffer = track.buffer;
+      source.playbackRate.value = track.rate;
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+
+      const gain = ctx.createGain();
+      gain.gain.value = state.isMuted ? 0 : Math.max(0, Math.min(1, state.volume / 100));
+
+      let effects = null;
+      if (track.useTab1Effects && state.reverbMix > 0 && typeof window.NC.audio.connectAudioEffects === 'function') {
+        effects = window.NC.audio.connectAudioEffects(ctx, source, {
+          reverbMix: state.reverbMix
+        });
+        effects.outputNode.connect(analyser);
+      } else {
+        source.connect(analyser);
+      }
+
+      analyser.connect(gain);
+      gain.connect(ctx.destination);
+
+      previewSource = source;
+      previewEffects = effects;
+      previewAnalyser = analyser;
+      previewGain = gain;
+      state.isVideoPreviewing = true;
+
+      source.onended = function () {
+        if (previewSource === source) {
+          stopPreview();
+          ui.setStatus('Vista previa finalizada :D', false);
+        }
+      };
+
+      const renderLoop = function () {
+        if (!state.isVideoPreviewing) {
+          return;
+        }
+        drawFrame(analyser);
+        previewRafId = window.requestAnimationFrame(renderLoop);
+      };
+
+      source.start(0);
+      previewRafId = window.requestAnimationFrame(renderLoop);
+      ui.setStatus('¡Vista previa en marcha a ' + track.rate.toFixed(2) + 'x! Mira cómo se mueve con el ritmo :D', false);
+    } catch (err) {
+      stopPreview();
+      ui.setStatus('Uy, no pudimos arrancar la vista previa x_x Prueba otra vez o elige otra canción.', true);
+    }
+  }
+
+  /* Limpia nodos, streams y timers usados durante la grabación experimental */
+  function cleanupRecordingResources() {
+    if (recordRafId !== null) {
+      window.cancelAnimationFrame(recordRafId);
+      recordRafId = null;
+    }
+    if (recordIntervalId !== null) {
+      window.clearInterval(recordIntervalId);
+      recordIntervalId = null;
+    }
+    if (recordProgressTimerId !== null) {
+      window.clearInterval(recordProgressTimerId);
+      recordProgressTimerId = null;
+    }
+    if (activeRecordSource) {
+      activeRecordSource.onended = null;
+      try {
+        activeRecordSource.stop();
+      } catch (err) {
+        console.warn('Record source ya detenido:', err);
+      }
+      try {
+        activeRecordSource.disconnect();
+      } catch (err) {
+        console.warn('Record source ya desconectado:', err);
+      }
+      activeRecordSource = null;
+    }
+    if (activeRecordEffects) {
+      activeRecordEffects.dispose();
+      activeRecordEffects = null;
+    }
+    if (activeRecordAnalyser) {
+      try {
+        activeRecordAnalyser.disconnect();
+      } catch (err) {
+        console.warn('Record analyser ya desconectado:', err);
+      }
+      activeRecordAnalyser = null;
+    }
+    if (activeRecordMonitorGain) {
+      try {
+        activeRecordMonitorGain.disconnect();
+      } catch (err) {
+        console.warn('Record monitor gain ya desconectado:', err);
+      }
+      activeRecordMonitorGain = null;
+    }
+    if (activeRecordDest) {
+      try {
+        activeRecordDest.disconnect();
+      } catch (err) {
+        console.warn('Record dest ya desconectado:', err);
+      }
+      activeRecordDest = null;
+    }
+    if (activeRecordStream) {
+      const tracks = activeRecordStream.getTracks();
+      for (let i = 0; i < tracks.length; i += 1) {
+        try {
+          tracks[i].stop();
+        } catch (err) {
+          console.warn('No se pudo detener track:', err);
+        }
+      }
+      activeRecordStream = null;
+    }
+    activeRecorder = null;
+    window.NC.state.isRecordingVideo = false;
+    drawFrame(null);
+  }
+
+  /* Graba el canvas y el audio en tiempo real usando MediaRecorder con progreso y cancelación */
+  async function exportVideo() {
+    const state = window.NC.state;
+    const ui = window.NC.ui;
+
+    if (state.isRecordingVideo) {
+      return;
+    }
+
+    if (state.isPlaying && window.NC.audio && typeof window.NC.audio.stop === 'function') {
+      window.NC.audio.stop(true);
+    }
+    stopPreview();
+
+    const track = resolveVideoAudioTrack();
+    if (!track.buffer) {
+      ui.setStatus('Primero sube una canción en la Pestaña 1 o en la Pestaña 2 para armar tu video, bro :P', true);
+      return;
+    }
+
+    if (!state.selectedImage) {
+      ui.setStatus('Elige primero un fondo de Wallhaven o sube una imagen desde tu PC para el video :D', true);
+      return;
+    }
+
+    if (state.canvasTainted) {
+      ui.setStatus('El navegador no nos deja grabar el video con esa imagen de internet x_x Prueba con otro fondo de la galería o sube una imagen guardada en tu PC.', true);
+      return;
+    }
+
+    const canvas = document.getElementById('videoCanvas');
+    if (!canvas || typeof canvas.captureStream !== 'function') {
+      ui.setStatus('Tu navegador no permite grabar videos desde aquí x_x Prueba abriendo la página en Chrome o Edge actualizados.', true);
+      return;
+    }
+
+    drawFrame(null);
+    try {
+      const testCtx = canvas.getContext('2d');
+      testCtx.getImageData(0, 0, 1, 1);
+    } catch (err) {
+      state.canvasTainted = true;
+      ui.setStatus('El navegador no nos deja grabar el video con esa imagen de internet x_x Prueba con otro fondo de la galería o sube una imagen guardada en tu PC.', true);
+      return;
+    }
+
+    if (typeof window.MediaRecorder === 'undefined') {
+      ui.setStatus('Tu navegador no permite grabar videos desde aquí x_x Prueba abriendo la página en Chrome o Edge actualizados.', true);
+      return;
+    }
+
+    const mimeType = pickSupportedVideoMime();
+    if (!mimeType) {
+      ui.setStatus('Tu navegador no permite guardar video en ningún formato compatible x_x Prueba en Chrome o Edge actualizados.', true);
+      return;
+    }
+
+    const adjustedDuration = track.buffer.duration / track.rate;
+    if (adjustedDuration > MAX_VIDEO_LIMIT_SECONDS) {
+      ui.setStatus('¡Esa canción dura más de media hora, bro! XDDD Como el video se graba mientras suena, prueba con un tema más corto para que no se congele la página.', true);
+      return;
+    }
+
+    let cancelled = false;
+    let chunks = [];
+
+    ui.openModal(
+      'Grabando tu Video Nightcore',
+      'Paso 1/3: Preparando la imagen y la música...',
+      adjustedDuration > MAX_VIDEO_WARN_SECONDS
+        ? 'Ojo bro, el video se graba en tiempo real y dura más de 10 minutos, ¡paciencia!'
+        : 'Dejando todo listo en calidad ' + state.videoQuality + ' :D',
+      function () {
+        cancelled = true;
+        chunks = [];
+        if (activeRecorder && activeRecorder.state !== 'inactive') {
+          try {
+            activeRecorder.stop();
+          } catch (err) {
+            console.warn('Error deteniendo grabadora al cancelar:', err);
+          }
+        }
+        cleanupRecordingResources();
+        ui.failModal('Grabación cancelada', 'Paraste la grabación sin problema, bro. No se descargó nada ;)');
+        ui.setStatus('Grabación de video cancelada sin drama ;)', false);
+      }
+    );
+
+    try {
+      const ctx = await window.NC.audio.ensureAudioContext();
+      if (cancelled) {
+        return;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = track.buffer;
+      source.playbackRate.value = track.rate;
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+
+      const dest = ctx.createMediaStreamDestination();
+      const monitorGain = ctx.createGain();
+      monitorGain.gain.value = state.isMuted ? 0 : Math.max(0, Math.min(1, state.volume / 100));
+
+      let effects = null;
+      if (track.useTab1Effects && state.reverbMix > 0 && typeof window.NC.audio.connectAudioEffects === 'function') {
+        effects = window.NC.audio.connectAudioEffects(ctx, source, {
+          reverbMix: state.reverbMix
+        });
+        effects.outputNode.connect(analyser);
+      } else {
+        source.connect(analyser);
+      }
+
+      analyser.connect(dest);
+      analyser.connect(monitorGain);
+      monitorGain.connect(ctx.destination);
+
+      const canvasStream = canvas.captureStream(30);
+      const combinedTracks = canvasStream.getVideoTracks().concat(dest.stream.getAudioTracks());
+      const combinedStream = new MediaStream(combinedTracks);
+
+      const qualitySpec = QUALITY_MAP[state.videoQuality] || QUALITY_MAP['720p'];
+      const recorderOptions = {
+        mimeType: mimeType,
+        videoBitsPerSecond: qualitySpec.bitrate
+      };
+
+      let recorder;
+      try {
+        recorder = new MediaRecorder(combinedStream, recorderOptions);
+      } catch (err) {
+        recorder = new MediaRecorder(combinedStream);
+      }
+
+      activeRecorder = recorder;
+      activeRecordStream = combinedStream;
+      activeRecordSource = source;
+      activeRecordEffects = effects;
+      activeRecordAnalyser = analyser;
+      activeRecordMonitorGain = monitorGain;
+      activeRecordDest = dest;
+      state.isRecordingVideo = true;
+
+      recorder.ondataavailable = function (ev) {
+        if (!cancelled && ev.data && ev.data.size > 0) {
+          chunks.push(ev.data);
+        }
+      };
+
+      recorder.onerror = function (ev) {
+        if (cancelled) {
+          return;
+        }
+        cleanupRecordingResources();
+        ui.failModal('Uy, se cortó la grabación x_x', 'Tu PC o el navegador se atoraron grabando. Prueba bajando la calidad a 480p o usando otra imagen.');
+        ui.setStatus('Uy, se cortó la grabación x_x Prueba bajando la calidad a 480p.', true);
+      };
+
+      recorder.onstop = function () {
+        if (cancelled) {
+          chunks = [];
+          cleanupRecordingResources();
+          return;
+        }
+
+        ui.updateModal('Paso 3/3: Terminando tu archivo de video...', 95, 'Dándole los últimos retoques para descargarlo a tu PC...');
+        const ext = mimeType.indexOf('mp4') !== -1 ? '.mp4' : '.webm';
+        const outputBlob = new Blob(chunks, { type: mimeType });
+        chunks = [];
+        cleanupRecordingResources();
+
+        if (outputBlob.size <= 0) {
+          ui.failModal('El video salió vacío x_x', 'No se alcanzó a guardar nada. Prueba bajando la calidad a 480p o eligiendo otra imagen.');
+          ui.setStatus('El video salió vacío x_x Prueba en 480p.', true);
+          return;
+        }
+
+        const rawName = document.getElementById('videoFileNameInput') ? document.getElementById('videoFileNameInput').value : '';
+        const cleanName = ui.sanitizeFileName(rawName, 'nightcore - mi cancion') + ext;
+        const downloadUrl = URL.createObjectURL(outputBlob);
+
+        window.NC.resources.registerTempObjectUrl(downloadUrl, 15000);
+
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = cleanName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        ui.finishModal('¡Video listo crack! \\(^o^)/', 'Ya se está descargando "' + cleanName + '". ¡Directo pa YouTube como en 2009! :D');
+        ui.setStatus('¡Video "' + cleanName + '" descargado con éxito! :D', false);
+      };
+
+      const startedAtMs = Date.now();
+      const totalDurationFormatted = ui.formatTime(adjustedDuration);
+
+      const renderLoop = function () {
+        if (!state.isRecordingVideo || cancelled) {
+          return;
+        }
+        drawFrame(analyser);
+        recordRafId = window.requestAnimationFrame(renderLoop);
+      };
+
+      source.onended = function () {
+        if (cancelled) {
+          return;
+        }
+        if (recorder.state !== 'inactive') {
+          try {
+            recorder.stop();
+          } catch (err) {
+            console.warn('Error cerrando MediaRecorder al finalizar audio:', err);
+          }
+        }
+      };
+
+      ui.updateModal('Paso 2/3: Grabando mientras suena tu temazo...', 5, '00:00 / ' + totalDurationFormatted);
+      recorder.start(500);
+      source.start(0);
+
+      recordIntervalId = window.setInterval(function () {
+        if (document.hidden && state.isRecordingVideo && !cancelled) {
+          drawFrame(analyser);
+        }
+      }, 33);
+
+      recordProgressTimerId = window.setInterval(function () {
+        if (!state.isRecordingVideo || cancelled) {
+          return;
+        }
+        const elapsedSec = (Date.now() - startedAtMs) / 1000;
+        const pct = Math.min(90, Math.max(5, Math.round((elapsedSec / adjustedDuration) * 90)));
+        ui.updateModal(
+          'Paso 2/3: Grabando mientras suena tu temazo...',
+          pct,
+          ui.formatTime(Math.min(elapsedSec, adjustedDuration)) + ' / ' + totalDurationFormatted + ' (' + state.videoQuality + ') — ¡aguanta que va quedando épico!'
+        );
+      }, 250);
+
+      recordRafId = window.requestAnimationFrame(renderLoop);
+    } catch (err) {
+      if (!cancelled) {
+        cleanupRecordingResources();
+        ui.failModal('Uy, no pudimos empezar a grabar x_x', 'Algo salió mal preparando el video. Prueba bajando la calidad a 480p o usando otra imagen.');
+        ui.setStatus('No pudimos empezar la grabación x_x Prueba en 480p o con otra imagen.', true);
+      }
+    }
+  }
+
+  window.NC.video = {
+    applyQualitySelection: applyQualitySelection,
+    detectHardwareQuality: detectHardwareQuality,
+    loadCustomVideoAudio: loadCustomVideoAudio,
+    refreshAudioSummary: refreshAudioSummary,
+    syncSuggestedVideoName: syncSuggestedVideoName,
+    setVisualSetting: setVisualSetting,
+    resetAdvancedControls: resetAdvancedControls,
+    initSupportedVideoFormats: initSupportedVideoFormats,
+    setPreferredMime: setPreferredMime,
+    drawFrame: drawFrame,
+    startPreview: startPreview,
+    stopPreview: stopPreview,
+    exportVideo: exportVideo
+  };
+})();
