@@ -759,7 +759,7 @@
     applyWindowGeometry('audio');
     applyWindowGeometry('video');
     syncDispatcherUi();
-    setStatus('Ventanas ordenadas en cascada W2K :D', false);
+    setStatus('Ventanas ordenadas en cascada :D', false);
   }
 
   /* Habilita arrastre fluido por rAF y GPU sobre barras de título */
@@ -1250,7 +1250,7 @@
       if (window.NC.audio) {
         window.NC.audio.setRate(1.0);
         rateController.syncValue(1.0);
-        setStatus('Velocidad devuelta a 1.00x (ritmo original) :D', false);
+        setStatus('Velocidad devuelta a 1.00x :D', false);
       }
     });
 
@@ -1434,7 +1434,7 @@
       window.NC.audio.updateAudioUi();
     }
     initPageTextAnimations(document);
-    setStatus('Bienvenido bro :D Sube un temazo MP3, WAV u OGG para empezar.', false, 'happy');
+    setStatus('Bienvenido bro :D Sube un temazo para empezar.', false, 'happy');
   }
 
   window.NC.ui = {
