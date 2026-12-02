@@ -90,7 +90,7 @@
 
         if (rawText.trimStart().indexOf('<?php') !== 0) {
           if (res.status === 429) {
-            proxyHandledError = new Error('¡Whoa, vamos muy rápido! Wallhaven nos pidió esperar unos segunditos antes de buscar más fondos :P Respira un toque y dale otra vez.');
+            proxyHandledError = new Error('¡Whoa, vamos muy rápido! Wallhaven nos pidió esperar unos segunditos antes de buscar más fondos :P.');
           } else {
             let parsed = null;
             try {

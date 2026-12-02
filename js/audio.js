@@ -381,7 +381,7 @@
       if (result.isLongAudio) {
         ui.setStatus('¡Temazo cargado! :D Como dura más de 10 minutos, tenle un poquito de paciencia cuando lo vayas a guardar.', false);
       } else {
-        ui.setStatus('¡Temazo listo! :D Súbele la velocidad Nightcore y dale a Reproducir.', false);
+        ui.setStatus('¡Temazo listo! :D Súbele la velocidad y dale a Reproducir.', false);
       }
     } catch (err) {
       ui.setStatus(err.message || 'No pudimos cargar esa canción x_x Prueba con otra pista.', true);
@@ -446,7 +446,7 @@
           state.isPaused = false;
           state.bufferOffset = 0;
           updateAudioUi();
-          ui.setStatus('¡Temazo terminado! :D ¿Lo ponemos otra vez o lo guardamos en .WAV?', false);
+          ui.setStatus('¡Temazo terminado! :D ¿Lo ponemos otra vez o lo guardamos?', false);
         }
       };
 

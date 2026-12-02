@@ -233,6 +233,7 @@ button:disabled {
 
 /* Base biselada hundida para texto, selectores y archivos estilo Windows 2000 */
 input[type="text"],
+input[type="color"],
 select,
 input[type="file"] {
   font-family: var(--w2k-font-ui);
@@ -253,6 +254,14 @@ input[type="text"] {
   padding: 4px 6px;
   min-height: 26px;
   max-width: 100%;
+}
+
+/* Selector de color compacto con marco hundido Windows 2000 */
+input[type="color"] {
+  width: 42px;
+  height: 26px;
+  padding: 2px;
+  cursor: pointer;
 }
 
 /* Selector desplegable nativo con tapa derecha y flecha geométrica W2K */
@@ -348,6 +357,7 @@ input[type="file"]::file-selector-button:active {
 
 /* Resaltado de foco accesible en campos y controles W2K */
 input[type="text"]:focus,
+input[type="color"]:focus,
 select:focus,
 input[type="file"]:focus,
 button:focus-visible {

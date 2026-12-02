@@ -1116,6 +1116,32 @@
       }
     });
 
+    const barCountController = createDualSliderController({
+      inputEl: document.getElementById('barCountSlider'),
+      modeBtnEl: document.getElementById('barCountModeBtn'),
+      modeLabelEl: document.getElementById('barCountModeLabel'),
+      min: 16,
+      max: 64,
+      stepCoarse: 8,
+      stepFine: 1,
+      decimals: 0,
+      initialMode: 'steps',
+      getValue: function () {
+        return state.videoBarCount;
+      },
+      onChange: function (newVal) {
+        if (window.NC.video) {
+          window.NC.video.setVisualSetting('barCount', newVal);
+        }
+      },
+      onModeChange: function (newMode) {
+        state.videoBarCountMode = newMode;
+      },
+      formatModeLabel: function (mode) {
+        return mode === 'steps' ? 'Modo actual: Pasos (8)' : 'Modo actual: Precisión (1)';
+      }
+    });
+
     const fxIntensityController = createDualSliderController({
       inputEl: document.getElementById('fxIntensitySlider'),
       modeBtnEl: document.getElementById('fxIntensityModeBtn'),
@@ -1223,6 +1249,7 @@
     window.NC.ui.rateController = rateController;
     window.NC.ui.volumeController = volumeController;
     window.NC.ui.reverbController = reverbController;
+    window.NC.ui.barCountController = barCountController;
     window.NC.ui.fxIntensityController = fxIntensityController;
     window.NC.ui.brightnessController = brightnessController;
     window.NC.ui.contrastController = contrastController;
@@ -1345,6 +1372,45 @@
 
     document.getElementById('videoFileNameInput').addEventListener('input', function () {
       state.videoNameEdited = true;
+      if (window.NC.video && typeof window.NC.video.drawFrame === 'function') {
+        window.NC.video.drawFrame();
+      }
+    });
+
+    document.getElementById('titleFontSelect').addEventListener('change', function (ev) {
+      if (window.NC.video) {
+        window.NC.video.setVisualSetting('titleFont', ev.target.value);
+      }
+    });
+
+    document.getElementById('titleColorInput').addEventListener('input', function (ev) {
+      if (window.NC.video) {
+        window.NC.video.setVisualSetting('titleColor', ev.target.value);
+      }
+    });
+
+    document.getElementById('vizStyleSelect').addEventListener('change', function (ev) {
+      if (window.NC.video) {
+        window.NC.video.setVisualSetting('vizStyle', ev.target.value);
+      }
+    });
+
+    document.getElementById('fxBeatPulseCheck').addEventListener('change', function (ev) {
+      if (window.NC.video) {
+        window.NC.video.setVisualSetting('beatPulse', ev.target.checked);
+      }
+    });
+
+    document.getElementById('fxScanlinesCheck').addEventListener('change', function (ev) {
+      if (window.NC.video) {
+        window.NC.video.setVisualSetting('scanlines', ev.target.checked);
+      }
+    });
+
+    document.getElementById('fxRetroGlowCheck').addEventListener('change', function (ev) {
+      if (window.NC.video) {
+        window.NC.video.setVisualSetting('retroGlow', ev.target.checked);
+      }
     });
 
     document.getElementById('videoRestoreNameBtn').addEventListener('click', function () {
@@ -1465,6 +1531,7 @@
     rateController: null,
     volumeController: null,
     reverbController: null,
+    barCountController: null,
     fxIntensityController: null,
     brightnessController: null,
     contrastController: null,

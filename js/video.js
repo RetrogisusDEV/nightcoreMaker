@@ -10,7 +10,14 @@
 
   const MAX_VIDEO_WARN_SECONDS = 600;
   const MAX_VIDEO_LIMIT_SECONDS = 1800;
-  const freqBins = new Uint8Array(64);
+  const freqBins = new Uint8Array(128);
+  const TITLE_FONT_MAP = {
+    trebuchet: '"Trebuchet MS", Verdana, sans-serif',
+    impact: 'Impact, "Arial Black", sans-serif',
+    pixel: '"Lucida Console", "Courier New", monospace',
+    comic: '"Comic Sans MS", cursive, sans-serif',
+    georgia: 'Georgia, "Times New Roman", serif'
+  };
 
   let processedBgCanvas = null;
   let lastBgImageRef = null;
@@ -19,6 +26,10 @@
   let cachedVignetteGrad = null;
   let cachedVignetteW = 0;
   let cachedVignetteH = 0;
+  let cachedGlowGrad = null;
+  let cachedGlowW = 0;
+  let cachedGlowH = 0;
+  let cachedScanlinePattern = null;
 
   let previewRafId = null;
   let previewSource = null;
@@ -172,6 +183,7 @@
     if (forceReset) {
       ui.setStatus('Nombre del video restaurado al formato sugerido :D', false);
     }
+    drawFrame(previewAnalyser || activeRecordAnalyser || null);
   }
 
   /* Decodifica un audio personalizado subido directamente en la Pestaña 2 */
@@ -200,11 +212,15 @@
   /* Actualiza las etiquetas numéricas de los controles avanzados de video */
   function updateVideoAdvancedUi() {
     const state = window.NC.state;
+    const barsEl = document.getElementById('barCountValue');
     const fxEl = document.getElementById('fxIntensityValue');
     const briEl = document.getElementById('brightnessValue');
     const conEl = document.getElementById('contrastValue');
     const vigEl = document.getElementById('vignetteValue');
 
+    if (barsEl) {
+      barsEl.textContent = Math.round(state.videoBarCount) + ' barras';
+    }
     if (fxEl) {
       fxEl.textContent = Math.round(state.videoFxIntensity) + '%';
     }
@@ -262,12 +278,49 @@
   /* Actualiza un ajuste visual avanzado de video y redibuja el canvas */
   function setVisualSetting(settingName, rawVal) {
     const state = window.NC.state;
+
+    if (settingName === 'titleFont') {
+      state.videoTitleFont = TITLE_FONT_MAP[rawVal] ? rawVal : 'trebuchet';
+      drawFrame(previewAnalyser || activeRecordAnalyser || null);
+      return;
+    }
+    if (settingName === 'titleColor') {
+      if (typeof rawVal === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawVal)) {
+        state.videoTitleColor = rawVal;
+        drawFrame(previewAnalyser || activeRecordAnalyser || null);
+      }
+      return;
+    }
+    if (settingName === 'vizStyle') {
+      const allowedStyles = ['bars', 'wave', 'both', 'none'];
+      state.videoVizStyle = allowedStyles.indexOf(rawVal) !== -1 ? rawVal : 'bars';
+      drawFrame(previewAnalyser || activeRecordAnalyser || null);
+      return;
+    }
+    if (settingName === 'beatPulse') {
+      state.videoBeatPulse = Boolean(rawVal);
+      drawFrame(previewAnalyser || activeRecordAnalyser || null);
+      return;
+    }
+    if (settingName === 'scanlines') {
+      state.videoRetroScanlines = Boolean(rawVal);
+      drawFrame(previewAnalyser || activeRecordAnalyser || null);
+      return;
+    }
+    if (settingName === 'retroGlow') {
+      state.videoRetroGlow = Boolean(rawVal);
+      drawFrame(previewAnalyser || activeRecordAnalyser || null);
+      return;
+    }
+
     const num = Math.round(Number(rawVal));
     if (!Number.isFinite(num)) {
       return;
     }
 
-    if (settingName === 'intensity') {
+    if (settingName === 'barCount') {
+      state.videoBarCount = Math.min(64, Math.max(16, num));
+    } else if (settingName === 'intensity') {
       state.videoFxIntensity = Math.min(200, Math.max(0, num));
     } else if (settingName === 'brightness') {
       state.videoBrightness = Math.min(150, Math.max(50, num));
@@ -288,12 +341,22 @@
     const state = window.NC.state;
     const ui = window.NC.ui;
 
+    state.videoBarCount = 32;
+    state.videoTitleFont = 'trebuchet';
+    state.videoTitleColor = '#ffffff';
+    state.videoVizStyle = 'bars';
+    state.videoBeatPulse = true;
+    state.videoRetroScanlines = false;
+    state.videoRetroGlow = false;
     state.videoFxIntensity = 100;
     state.videoBrightness = 100;
     state.videoContrast = 100;
     state.videoVignette = 0;
     state.videoPreferredMime = 'auto';
 
+    if (ui.barCountController) {
+      ui.barCountController.syncValue(32);
+    }
     if (ui.fxIntensityController) {
       ui.fxIntensityController.syncValue(100);
     }
@@ -307,6 +370,30 @@
       ui.vignetteController.syncValue(0);
     }
 
+    const fontSelect = document.getElementById('titleFontSelect');
+    if (fontSelect) {
+      fontSelect.value = 'trebuchet';
+    }
+    const colorInput = document.getElementById('titleColorInput');
+    if (colorInput) {
+      colorInput.value = '#ffffff';
+    }
+    const vizSelect = document.getElementById('vizStyleSelect');
+    if (vizSelect) {
+      vizSelect.value = 'bars';
+    }
+    const pulseCheck = document.getElementById('fxBeatPulseCheck');
+    if (pulseCheck) {
+      pulseCheck.checked = true;
+    }
+    const scanCheck = document.getElementById('fxScanlinesCheck');
+    if (scanCheck) {
+      scanCheck.checked = false;
+    }
+    const glowCheck = document.getElementById('fxRetroGlowCheck');
+    if (glowCheck) {
+      glowCheck.checked = false;
+    }
     const formatSelect = document.getElementById('videoFormatSelect');
     if (formatSelect) {
       formatSelect.value = 'auto';
@@ -315,7 +402,7 @@
     rebuildProcessedBackground();
     updateVideoAdvancedUi();
     drawFrame(previewAnalyser || activeRecordAnalyser || null);
-    ui.setStatus('Controles avanzados de video restaurados a valores ligeros :D', false);
+    ui.setStatus('Controles avanzados restaurados :D', false);
   }
 
   /* Devuelve la lista ordenada de formatos y códecs soportados por MediaRecorder */
@@ -377,8 +464,8 @@
           return item.mime.indexOf('mp4') !== -1;
         });
         hintEl.textContent = hasMp4
-          ? 'Tip amigo: Guardamos directo en .WEBM por defecto (o .MP4 si lo eliges arriba) sin conversiones pesadas, así tu PC va ligerito y no se congela :D'
-          : 'Tip amigo: Tu video se guarda directo en .WEBM para que tu PC vaya fresquito y sin trabarse con conversiones pesadas :D Lo puedes ver en VLC, en el navegador o subirlo directo a YouTube.';
+          ? 'Tip: Guardamos directo en .WEBM por defecto (o .MP4 si lo eliges arriba) sin conversiones pesadas, así tu PC va ligerito y no se congela :D'
+          : 'Tip: Tu video se guarda directo en .WEBM para que tu PC vaya fresquito y sin trabarse con conversiones pesadas :D Lo puedes ver en VLC, en el navegador o subirlo directo a YouTube.';
       }
     }
   }
@@ -444,7 +531,178 @@
     ctx.restore();
   }
 
-  /* Dibuja un fotograma del canvas con imagen ajustada, viñeta, barras reactivas y etiqueta */
+  /* Devuelve la pila tipográfica segura elegida para el título del video */
+  function getTitleFontStack(fontKey) {
+    return TITLE_FONT_MAP[fontKey] || TITLE_FONT_MAP.trebuchet;
+  }
+
+  /* Elige borde oscuro o claro según el brillo del color elegido para máxima legibilidad */
+  function resolveContrastOutlineColor(hexColor) {
+    if (typeof hexColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hexColor)) {
+      return '#140924';
+    }
+    const r = parseInt(hexColor.slice(1, 3), 16);
+    const g = parseInt(hexColor.slice(3, 5), 16);
+    const b = parseInt(hexColor.slice(5, 7), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum < 0.28 ? '#f3eaff' : '#140924';
+  }
+
+  /* Dibuja un destello retro suave al ritmo reutilizando un gradiente cacheado */
+  function drawRetroGlow(ctx, canvas, bassEnergy, fxFactor) {
+    if (!window.NC.state.videoRetroGlow || fxFactor <= 0) {
+      return;
+    }
+    if (!cachedGlowGrad || cachedGlowW !== canvas.width || cachedGlowH !== canvas.height) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const outerR = Math.hypot(cx, cy);
+      const grad = ctx.createRadialGradient(cx, cy, outerR * 0.15, cx, cy, outerR);
+      grad.addColorStop(0, 'rgba(46, 242, 184, 0.20)');
+      grad.addColorStop(0.55, 'rgba(140, 43, 255, 0.26)');
+      grad.addColorStop(1, 'rgba(255, 59, 127, 0.36)');
+      cachedGlowGrad = grad;
+      cachedGlowW = canvas.width;
+      cachedGlowH = canvas.height;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.65, (0.10 + bassEnergy * 0.45) * fxFactor);
+    ctx.fillStyle = cachedGlowGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+
+  /* Aplica rayitas de tele retro con un patrón diminuto cacheado en una sola pasada */
+  function drawScanlinesOverlay(ctx, canvas, fxFactor) {
+    if (!window.NC.state.videoRetroScanlines || fxFactor <= 0) {
+      return;
+    }
+    if (!cachedScanlinePattern) {
+      const patCanvas = document.createElement('canvas');
+      patCanvas.width = 4;
+      patCanvas.height = 4;
+      const patCtx = patCanvas.getContext('2d');
+      patCtx.fillStyle = 'rgba(20, 9, 36, 0.55)';
+      patCtx.fillRect(0, 2, 4, 2);
+      cachedScanlinePattern = ctx.createPattern(patCanvas, 'repeat');
+    }
+    if (!cachedScanlinePattern) {
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.55, 0.26 * Math.max(0.5, fxFactor));
+    ctx.fillStyle = cachedScanlinePattern;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+
+  /* Obtiene la energía normalizada de una barra interpolando sobre las frecuencias activas */
+  function sampleBarEnergy(barIndex, totalBars) {
+    const maxBin = 56;
+    const pos = totalBars > 1 ? (barIndex / (totalBars - 1)) * maxBin : 0;
+    const idx0 = Math.min(maxBin, Math.floor(pos));
+    const idx1 = Math.min(maxBin, idx0 + 1);
+    const frac = pos - idx0;
+    return ((freqBins[idx0] * (1 - frac)) + (freqBins[idx1] * frac)) / 255;
+  }
+
+  /* Dibuja barras, onda continua o ambos directamente sobre el fondo limpio sin cajas oscuras */
+  function drawVisualizer(ctx, canvas, fxFactor) {
+    const state = window.NC.state;
+    const style = state.videoVizStyle || 'bars';
+    if (style === 'none' || fxFactor <= 0) {
+      return;
+    }
+
+    const barCount = Math.min(64, Math.max(16, Math.round(state.videoBarCount || 32)));
+    const marginX = canvas.width * 0.07;
+    const usableW = canvas.width - marginX * 2;
+    const slotW = usableW / barCount;
+    const barW = Math.max(2, slotW * 0.66);
+    const baseY = canvas.height * 0.94;
+    const maxBarH = canvas.height * 0.24 * fxFactor;
+    const mainColor = state.videoTitleColor || '#ffffff';
+    const outlineColor = resolveContrastOutlineColor(mainColor);
+    const shadowShift = Math.max(1, Math.round(canvas.height * 0.003));
+
+    ctx.save();
+    if (style === 'bars' || style === 'both') {
+      ctx.globalAlpha = style === 'both' ? 0.80 : 0.92;
+      for (let i = 0; i < barCount; i += 1) {
+        const val = sampleBarEnergy(i, barCount);
+        const barH = Math.max(4, Math.min(canvas.height * 0.44, val * maxBarH));
+        const x = marginX + i * slotW + (slotW - barW) * 0.5;
+        const y = baseY - barH;
+        ctx.fillStyle = outlineColor;
+        ctx.fillRect(x + shadowShift, y + shadowShift, barW, barH);
+        ctx.fillStyle = mainColor;
+        ctx.fillRect(x, y, barW, barH);
+      }
+    }
+
+    if (style === 'wave' || style === 'both') {
+      ctx.globalAlpha = 0.96;
+      ctx.beginPath();
+      for (let i = 0; i < barCount; i += 1) {
+        const val = sampleBarEnergy(i, barCount);
+        const barH = Math.max(4, Math.min(canvas.height * 0.44, val * maxBarH));
+        const px = marginX + i * slotW + slotW * 0.5;
+        const py = baseY - barH;
+        if (i === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(5, Math.round(canvas.height * 0.009));
+      ctx.strokeStyle = outlineColor;
+      ctx.stroke();
+      ctx.lineWidth = Math.max(2, Math.round(canvas.height * 0.0045));
+      ctx.strokeStyle = style === 'both' ? '#2ef2b8' : mainColor;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* Dibuja el título grande con contorno y sombra limpia sin rectángulo oscuro detrás */
+  function drawVideoTitle(ctx, canvas) {
+    const state = window.NC.state;
+    const nameInput = document.getElementById('videoFileNameInput');
+    const customTitle = nameInput && typeof nameInput.value === 'string' ? nameInput.value.trim() : '';
+    const track = resolveVideoAudioTrack();
+    const titleText = customTitle !== '' ? customTitle : track.label;
+
+    const fontSize = Math.max(22, Math.round(canvas.height * 0.052));
+    const fontStack = getTitleFontStack(state.videoTitleFont);
+    const titleColor = state.videoTitleColor || '#ffffff';
+    const outlineColor = resolveContrastOutlineColor(titleColor);
+    const x = Math.round(canvas.width * 0.05);
+    const y = Math.round(canvas.height * 0.095);
+    const maxW = Math.round(canvas.width * 0.90);
+    const shadowOffset = Math.max(2, Math.round(fontSize * 0.07));
+
+    ctx.save();
+    ctx.font = 'bold ' + fontSize + 'px ' + fontStack;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+
+    ctx.fillStyle = outlineColor;
+    ctx.fillText(titleText, x + shadowOffset, y + shadowOffset, maxW);
+
+    ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.16));
+    ctx.strokeStyle = outlineColor;
+    ctx.strokeText(titleText, x, y, maxW);
+
+    ctx.fillStyle = titleColor;
+    ctx.fillText(titleText, x, y, maxW);
+    ctx.restore();
+  }
+
+  /* Dibuja un fotograma limpio con fondo, efectos retro opcionales, barras/onda y título */
   function drawFrame(analyserNode) {
     const canvas = document.getElementById('videoCanvas');
     if (!canvas) {
@@ -468,22 +726,24 @@
     if (analyserNode) {
       analyserNode.getByteFrequencyData(freqBins);
       let bassSum = 0;
-      for (let i = 0; i < 8; i += 1) {
+      for (let i = 0; i < 10; i += 1) {
         bassSum += freqBins[i];
       }
-      bassEnergy = bassSum / (8 * 255);
+      bassEnergy = bassSum / (10 * 255);
     } else {
       freqBins.fill(0);
     }
 
     const fxFactor = Math.max(0, Math.min(2, state.videoFxIntensity / 100));
+    const pulseScale = state.videoBeatPulse ? (1 + bassEnergy * 0.045 * fxFactor) : 1;
+
     ctx.fillStyle = '#111118';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const drawSource = processedBgCanvas || state.selectedImage;
     if (drawSource) {
       try {
-        drawBackgroundCover(ctx, canvas, drawSource, 1 + bassEnergy * 0.04 * fxFactor);
+        drawBackgroundCover(ctx, canvas, drawSource, pulseScale);
       } catch (err) {
         ctx.fillStyle = '#222233';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -495,36 +755,11 @@
       ctx.fillText('Elige un fondo de Wallhaven arriba o sube una imagen de tu PC :D', canvas.width / 2, canvas.height / 2);
     }
 
+    drawRetroGlow(ctx, canvas, bassEnergy, fxFactor);
     drawVignette(ctx, canvas, state.videoVignette);
-
-    if (fxFactor > 0) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      ctx.fillRect(0, canvas.height * 0.72, canvas.width, canvas.height * 0.28);
-
-      const barCount = 32;
-      const marginX = canvas.width * 0.08;
-      const usableW = canvas.width - marginX * 2;
-      const slotW = usableW / barCount;
-      const barW = Math.max(2, slotW * 0.65);
-      const maxBarH = canvas.height * 0.22 * fxFactor;
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      for (let i = 0; i < barCount; i += 1) {
-        const binVal = freqBins[i] / 255;
-        const barH = Math.max(4, Math.min(canvas.height * 0.45, binVal * maxBarH));
-        const x = marginX + i * slotW;
-        const y = canvas.height - canvas.height * 0.04 - barH;
-        ctx.fillRect(x, y, barW, barH);
-      }
-    }
-
-    const track = resolveVideoAudioTrack();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-    ctx.fillRect(16, 16, Math.min(canvas.width - 32, 680), 40);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = Math.max(14, Math.round(canvas.height * 0.032)) + 'px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('Nightcore: ' + track.label, 28, 42);
+    drawScanlinesOverlay(ctx, canvas, fxFactor);
+    drawVisualizer(ctx, canvas, fxFactor);
+    drawVideoTitle(ctx, canvas);
   }
 
   /* Detiene la vista previa de video y libera sus nodos y timers */
@@ -599,7 +834,7 @@
       source.playbackRate.value = track.rate;
 
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 128;
+      analyser.fftSize = 256;
 
       const gain = ctx.createGain();
       gain.gain.value = state.isMuted ? 0 : Math.max(0, Math.min(1, state.volume / 100));
@@ -786,7 +1021,7 @@
     let chunks = [];
 
     ui.openModal(
-      'Grabando tu Video Nightcore',
+      'Grabando tu Video bro',
       'Paso 1/3: Preparando la imagen y la música...',
       adjustedDuration > MAX_VIDEO_WARN_SECONDS
         ? 'Ojo bro, el video se graba en tiempo real y dura más de 10 minutos, ¡paciencia!'
@@ -818,7 +1053,7 @@
       source.playbackRate.value = track.rate;
 
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 128;
+      analyser.fftSize = 256;
 
       const dest = ctx.createMediaStreamDestination();
       const monitorGain = ctx.createGain();

@@ -227,6 +227,40 @@
           <details id="videoAdvancedDetails">
             <summary>Controles avanzados de video</summary>
             <div>
+              <label for="barCountSlider">Cantidad de barras:</label>
+              <input type="range" id="barCountSlider" min="16" max="64" step="8" value="32">
+              <strong id="barCountValue">32 barras</strong>
+              <button type="button" id="barCountModeBtn">Cambiar modo del slider</button>
+              <span id="barCountModeLabel">Modo actual: Pasos (8)</span>
+            </div>
+            <div>
+              <label for="titleFontSelect">Letra del título:</label>
+              <select id="titleFontSelect">
+                <option value="trebuchet" selected>Clásica YouTube (Trebuchet)</option>
+                <option value="impact">Gruesa llamativa (Impact)</option>
+                <option value="pixel">Retro cuadrada (Lucida)</option>
+                <option value="comic">Forera 2008 (Comic Sans)</option>
+                <option value="georgia">Elegante (Georgia)</option>
+              </select>
+              <label for="titleColorInput">Color del título:</label>
+              <input type="color" id="titleColorInput" value="#ffffff">
+            </div>
+            <div>
+              <label for="vizStyleSelect">Estilo del ritmo:</label>
+              <select id="vizStyleSelect">
+                <option value="bars" selected>Barras clásicas</option>
+                <option value="wave">Onda retro</option>
+                <option value="both">Barras + Onda</option>
+                <option value="none">Solo imagen y título</option>
+              </select>
+            </div>
+            <div>
+              <span>Efectos retro:</span>
+              <label><input type="checkbox" id="fxBeatPulseCheck" checked> Pulso suave al ritmo</label>
+              <label><input type="checkbox" id="fxScanlinesCheck"> Rayitas de tele retro</label>
+              <label><input type="checkbox" id="fxRetroGlowCheck"> Destello de color al ritmo</label>
+            </div>
+            <div>
               <label for="fxIntensitySlider">Intensidad del efecto visual:</label>
               <input type="range" id="fxIntensitySlider" min="0" max="200" step="25" value="100">
               <strong id="fxIntensityValue">100%</strong>
