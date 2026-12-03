@@ -352,7 +352,8 @@ body {
 
 /* Variante luminosa de fx-rainbow sobre botones y barras oscuras */
 .w2k-brand-title .fx-rainbow,
-#whShineBtn .fx-rainbow {
+#whShineBtn .fx-rainbow,
+.retro-marquee-bar .fx-rainbow {
   --fx-rainbow-grad: linear-gradient(
     90deg,
     #2ef2b8 0%,
@@ -388,5 +389,210 @@ body {
   .pixel-bubble {
     max-width: calc(100% - 102px);
     margin-bottom: 18px;
+  }
+}
+
+/* Contenedor de portada principal y secciones de fansite retro */
+.retro-landing,
+.retro-about-wrap {
+  position: relative;
+  z-index: 5;
+  max-width: 1180px;
+  margin: 12px auto 0 auto;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Hero con imagen ligera WebP, respaldo JPG y degradado oscuro legible */
+.retro-hero {
+  position: relative;
+  padding: 20px 18px;
+  background-color: var(--c-purple-dark);
+  background-image:
+    linear-gradient(90deg, rgba(20, 9, 36, 0.9) 0%, rgba(36, 17, 61, 0.78) 58%, rgba(20, 9, 36, 0.62) 100%),
+    url("../assets/bg/hero.webp"),
+    url("../assets/bg/hero.jpg");
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-top: 2px solid var(--c-lilac-light);
+  border-left: 2px solid var(--c-lilac-light);
+  border-right: 2px solid var(--c-purple-abyss);
+  border-bottom: 2px solid var(--c-purple-abyss);
+  box-shadow: 4px 4px 0 rgba(20, 9, 36, 0.85);
+}
+
+/* Contenido textual del Hero */
+.retro-hero-copy {
+  max-width: 700px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Etiqueta superior estilo foro y fansite 2008-2010 */
+.retro-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  font-family: var(--w2k-font-pixel);
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--c-purple-abyss);
+  background: var(--c-mint-bright);
+  border: 1px solid var(--c-purple-abyss);
+}
+
+/* Frase principal del Hero */
+.retro-hero-quote {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.25;
+  color: var(--c-lilac-light);
+  text-shadow: 2px 2px 0 var(--c-purple-abyss);
+}
+
+/* Fila de accesos directos del Hero */
+.retro-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* Botón primario destacado del Hero */
+.retro-cta-primary {
+  font-weight: bold;
+  background: linear-gradient(180deg, var(--c-mint-soft) 0%, var(--c-mint-bright) 100%);
+}
+
+/* Enlace estilizado como botón W2K */
+.retro-link-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Barra marquee ligera en CSS puro sin elementos obsoletos */
+.retro-marquee-bar {
+  overflow: hidden;
+  padding: 5px 10px;
+  background: var(--c-purple-abyss);
+  border-top: 2px solid var(--c-purple-dark);
+  border-left: 2px solid var(--c-purple-dark);
+  border-right: 2px solid var(--c-lilac-light);
+  border-bottom: 2px solid var(--c-lilac-light);
+}
+
+/* Pista animada del marquee */
+.retro-marquee-track {
+  display: inline-block;
+  min-width: 100%;
+  white-space: nowrap;
+  animation: nc-retro-marquee 11s linear infinite;
+}
+
+/* Palabra única del marquee con tipografía retro */
+.retro-marquee-word {
+  font-family: var(--w2k-font-pixel);
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+
+/* Fotogramas del desplazamiento horizontal del marquee */
+@keyframes nc-retro-marquee {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+/* Rejilla de dos columnas para los pilares y sección About */
+.retro-pillars-grid,
+.retro-about-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Sobrescribe el posicionamiento absoluto de .w2k-window para tarjetas estáticas */
+.retro-card {
+  position: static;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+/* Cuerpo compacto de las tarjetas informativas */
+.retro-card-body {
+  gap: 8px;
+}
+
+/* Títulos dentro de tarjetas */
+.retro-card-body h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-purple-dark);
+}
+
+/* Párrafos dentro de tarjetas */
+.retro-card-body p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Lista simple del apartado About */
+.retro-about-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.4;
+}
+
+/* Enlace retro con alto contraste */
+.retro-inline-link {
+  color: var(--c-violet-electric);
+  font-weight: bold;
+}
+
+/* Nota secundaria dentro de tarjetas */
+.retro-note-muted {
+  font-size: 12px;
+  color: var(--c-purple-panel);
+}
+
+/* Pie retro sobrio con aviso de privacidad */
+.retro-footer {
+  position: relative;
+  z-index: 5;
+  max-width: 1180px;
+  margin: 14px auto 0 auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--c-lilac-light);
+  background: var(--c-purple-dark);
+  border-top: 2px solid var(--c-lilac-shadow);
+  border-left: 2px solid var(--c-lilac-shadow);
+  border-right: 2px solid var(--c-purple-abyss);
+  border-bottom: 2px solid var(--c-purple-abyss);
+}
+
+/* Respuesta de rejillas en pantallas angostas */
+@media (max-width: 720px) {
+  .retro-pillars-grid,
+  .retro-about-grid {
+    grid-template-columns: 1fr;
+  }
+  .retro-hero-quote {
+    font-size: 18px;
   }
 }

@@ -1500,6 +1500,10 @@
       window.NC.audio.updateAudioUi();
     }
     initPageTextAnimations(document);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'video') {
+      restoreWindow('video');
+    }
     setStatus('Bienvenido bro :D Sube un temazo para empezar.', false, 'happy');
   }
 

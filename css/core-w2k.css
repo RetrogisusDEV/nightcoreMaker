@@ -178,11 +178,12 @@ button:disabled {
   gap: 4px;
 }
 
-/* Botón compacto minimizar dentro de la barra de título */
+/* Botón compacto de control dentro de la barra de título */
 .w2k-win-btn {
-  min-width: 22px;
+  width: 28px;
+  min-width: 28px;
   height: 20px;
-  padding: 0 5px;
+  padding: 0;
   line-height: 16px;
   font-weight: bold;
   text-align: center;

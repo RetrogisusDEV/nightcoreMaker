@@ -1,0 +1,495 @@
+/* Hoja de estilos propia para la portada fansite 2008-2010 sin ventanas W2K ni fondo de disquetes */
+:root {
+  --c-purple-abyss: #140924;
+  --c-purple-dark: #24113d;
+  --c-purple-panel: #351a57;
+  --c-lilac-light: #f3eaff;
+  --c-lilac-pastel: #dcc7f5;
+  --c-lilac-mid: #bea0e6;
+  --c-lilac-shadow: #7f60a8;
+  --c-violet-electric: #8c2bff;
+  --c-violet-bright: #ae66ff;
+  --c-mint-bright: #2ef2b8;
+  --c-mint-soft: #8affdc;
+  --c-mint-dark: #0d8a65;
+  --c-alert-retro: #ff3b7f;
+  --c-input-bg: #faf5ff;
+  --landing-font-ui: Tahoma, Verdana, "MS Sans Serif", Arial, sans-serif;
+  --landing-font-pixel: "Lucida Console", "Courier New", monospace;
+}
+
+/* Reinicio básico de caja */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Fondo de patrón retro propio tipo portal web 2008 en morado profundo */
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  font-family: var(--landing-font-ui);
+  font-size: 13px;
+  color: var(--c-purple-abyss);
+  background-color: var(--c-purple-abyss);
+  background-image:
+    radial-gradient(rgba(174, 102, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(rgba(46, 242, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46, 242, 184, 0.06) 1px, transparent 1px);
+  background-size: 16px 16px, 32px 32px, 32px 32px;
+  background-position: 0 0, 0 0, 0 0;
+}
+
+/* Contenedor principal a ancho completo sin separación entre header y hero */
+.portal-shell {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Cabecera sticky a ancho completo sin bordes de caja */
+.portal-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 20px;
+  background: rgba(36, 17, 61, 0.94);
+  box-shadow: 0 2px 12px rgba(10, 4, 20, 0.6);
+}
+
+/* Marca del portal */
+.portal-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Título principal del portal */
+.portal-title {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 1px;
+  color: var(--c-lilac-light);
+}
+
+/* Subtítulo corto del portal */
+.portal-subtitle {
+  font-family: var(--landing-font-pixel);
+  font-size: 11px;
+  color: var(--c-mint-soft);
+}
+
+/* Navegación superior del portal */
+.portal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Botón estándar del portal */
+.portal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  font-family: var(--landing-font-ui);
+  font-size: 13px;
+  font-weight: bold;
+  text-decoration: none;
+  color: var(--c-lilac-light);
+  background: var(--c-purple-panel);
+  border: 2px solid var(--c-lilac-mid);
+  box-shadow: 2px 2px 0 var(--c-purple-abyss);
+}
+
+/* Realce al pasar el cursor por botones */
+.portal-btn:hover {
+  border-color: var(--c-mint-bright);
+  color: var(--c-mint-soft);
+}
+
+/* Botón destacado para entrar al estudio */
+.portal-btn-primary {
+  color: var(--c-purple-abyss);
+  background: linear-gradient(180deg, var(--c-mint-soft) 0%, var(--c-mint-bright) 100%);
+  border-color: var(--c-lilac-light);
+}
+
+/* Realce del botón principal */
+.portal-btn-primary:hover {
+  color: var(--c-purple-abyss);
+  background: var(--c-mint-soft);
+  border-color: #ffffff;
+}
+
+/* Hero protagonista pegado al header, más alto y sin bordes decorativos */
+.portal-hero {
+  position: relative;
+  width: 100%;
+  min-height: clamp(460px, 68vh, 660px);
+  padding: 48px 32px;
+  display: flex;
+  align-items: center;
+  background-color: var(--c-purple-dark);
+  background-image:
+    linear-gradient(90deg, rgba(20, 9, 36, 0.86) 0%, rgba(36, 17, 61, 0.54) 44%, rgba(20, 9, 36, 0.10) 100%),
+    url("../assets/bg/hero.webp"),
+    url("../assets/bg/hero.jpg");
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+/* Bloque textual del Hero */
+.portal-hero-content {
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Etiqueta superior del Hero */
+.portal-tag {
+  align-self: flex-start;
+  padding: 3px 9px;
+  font-family: var(--landing-font-pixel);
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--c-purple-abyss);
+  background: var(--c-mint-bright);
+  border: 1px solid var(--c-purple-abyss);
+}
+
+/* Frase principal del Hero */
+.portal-hero-quote {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.25;
+  color: var(--c-lilac-light);
+  text-shadow: 2px 2px 0 var(--c-purple-abyss);
+}
+
+/* Fila de acciones dentro del Hero */
+.portal-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Cinta marquee ligera en CSS puro con bucle infinito sin cortes */
+.portal-marquee {
+  overflow: hidden;
+  padding: 7px 0;
+  background: var(--c-purple-dark);
+  border-top: 2px solid var(--c-violet-electric);
+  border-bottom: 2px solid var(--c-mint-bright);
+}
+
+/* Pista móvil continua formada por dos bloques idénticos */
+.portal-marquee-track {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  animation: nc-portal-marquee 18s linear infinite;
+}
+
+/* Grupo repetido para empatar inicio y fin del bucle */
+.portal-marquee-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding-right: 28px;
+}
+
+/* Palabra única animada dentro del marquee */
+.portal-marquee-word {
+  font-family: var(--landing-font-pixel);
+  font-size: 16px;
+  letter-spacing: 3px;
+}
+
+/* Desplazamiento horizontal continuo de mitad de pista */
+@keyframes nc-portal-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+/* Escenario con fondo animado en canvas detrás del grid roto de tarjetas */
+.portal-cards-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 46px 24px 64px 24px;
+  background: radial-gradient(circle at 18% 22%, rgba(140, 43, 255, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 82% 76%, rgba(46, 242, 184, 0.12) 0%, transparent 48%);
+}
+
+/* Lienzo animado fijo dentro del escenario de tarjetas */
+.portal-cards-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Grid roto asimétrico para los bloques 01 a 04 */
+.portal-broken-grid {
+  position: relative;
+  z-index: 1;
+  max-width: 1220px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 34px 28px;
+  align-items: start;
+}
+
+/* Caja flotante estilo portal web retro con sombra profunda */
+.portal-box {
+  background: var(--c-lilac-light);
+  border: 2px solid var(--c-lilac-shadow);
+  box-shadow: 0 12px 26px rgba(10, 4, 20, 0.62), 6px 6px 0 rgba(140, 43, 255, 0.32);
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Posición e inclinación sutil del bloque 01 */
+.portal-card-1 {
+  grid-column: 1 / 7;
+  transform: rotate(-1deg);
+}
+
+/* Posición e inclinación sutil del bloque 02 */
+.portal-card-2 {
+  grid-column: 6 / 13;
+  margin-top: 36px;
+  transform: rotate(1deg);
+}
+
+/* Posición e inclinación sutil del bloque 03 */
+.portal-card-3 {
+  grid-column: 2 / 8;
+  margin-top: 10px;
+  transform: rotate(0.75deg);
+}
+
+/* Posición e inclinación sutil del bloque 04 */
+.portal-card-4 {
+  grid-column: 7 / 13;
+  margin-top: 42px;
+  transform: rotate(-0.85deg);
+}
+
+/* Realce suave al pasar el cursor por cada tarjeta flotante */
+.portal-box:hover {
+  box-shadow: 0 18px 34px rgba(10, 4, 20, 0.75), 8px 8px 0 rgba(46, 242, 184, 0.35);
+}
+
+/* Encabezado interno de cada caja */
+.portal-box-head {
+  padding: 6px 12px;
+  font-family: var(--landing-font-pixel);
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--c-lilac-light);
+  background: linear-gradient(90deg, var(--c-violet-electric) 0%, var(--c-purple-panel) 100%);
+  border-bottom: 2px solid var(--c-purple-abyss);
+}
+
+/* Cuerpo interno de cada caja con respiro legible */
+.portal-box-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+/* Títulos dentro de cajas */
+.portal-box-body h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--c-purple-dark);
+}
+
+/* Párrafos dentro de cajas */
+.portal-box-body p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Botón secundario dentro de cajas claras */
+.portal-card-link {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: bold;
+  text-decoration: none;
+  color: var(--c-lilac-light);
+  background: var(--c-violet-electric);
+  border: 2px solid var(--c-purple-abyss);
+  box-shadow: 2px 2px 0 var(--c-lilac-shadow);
+}
+
+/* Realce del botón dentro de cajas claras */
+.portal-card-link:hover {
+  background: var(--c-purple-dark);
+  border-color: var(--c-mint-bright);
+  color: var(--c-mint-soft);
+}
+
+/* Lista simple del bloque About */
+.portal-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+/* Enlace de texto con alto contraste */
+.portal-text-link {
+  color: var(--c-violet-electric);
+  font-weight: bold;
+}
+
+/* Fila de badges retro CSS/SVG */
+.portal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+/* Badge retro estilo botón 88x31 clásico */
+.retro-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-family: var(--landing-font-pixel);
+  font-size: 10px;
+  font-weight: bold;
+  color: var(--c-lilac-light);
+  background: var(--c-purple-dark);
+  border: 1px solid var(--c-mint-bright);
+}
+
+/* Indicador SVG geométrico dentro del badge */
+.retro-stamp svg {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+}
+
+/* Pie de página clásico sobrio a ancho completo */
+.portal-footer {
+  padding: 10px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--c-lilac-pastel);
+  background: var(--c-purple-dark);
+  border: 2px solid var(--c-lilac-shadow);
+}
+
+/* Animación de ola vertical para palabras destacadas */
+.fx-wave {
+  display: inline-block;
+  animation: nc-fx-wave 1.2s ease-in-out infinite;
+}
+
+/* Fotogramas de la animación nc-fx-wave */
+@keyframes nc-fx-wave {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* Animación de espectro arcoíris para palabras clave sobre fondos oscuros */
+.fx-rainbow {
+  display: inline-block;
+  font-weight: bold;
+  background-image: linear-gradient(
+    90deg,
+    #2ef2b8 0%,
+    #8affdc 20%,
+    #ffe66d 40%,
+    #ff7eb6 60%,
+    #ae66ff 80%,
+    #2ef2b8 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: nc-fx-rainbow 2.6s linear infinite;
+}
+
+/* Fotogramas de desplazamiento del espectro nc-fx-rainbow */
+@keyframes nc-fx-rainbow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+/* Respuesta en pantallas angostas */
+@media (max-width: 820px) {
+  .portal-cards-stage {
+    padding: 28px 14px 40px 14px;
+  }
+  .portal-broken-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .portal-card-1,
+  .portal-card-2,
+  .portal-card-3,
+  .portal-card-4 {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    transform: none;
+    min-height: auto;
+  }
+  .portal-hero {
+    min-height: 360px;
+    padding: 32px 18px;
+  }
+  .portal-hero-quote {
+    font-size: 20px;
+  }
+}

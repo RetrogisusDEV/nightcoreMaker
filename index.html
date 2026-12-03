@@ -7,364 +7,117 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/retro/favicon-32.png">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/retro/favicon-64.png">
   <link rel="icon" type="image/x-icon" href="assets/retro/favicon.ico">
-  <link rel="stylesheet" href="css/retro-theme.css">
-  <link rel="stylesheet" href="css/core-w2k.css">
-  <link rel="stylesheet" href="css/vlc-sliders.css">
-  <script defer src="js/state.js"></script>
-  <script defer src="js/ui.js"></script>
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/wallhaven.js"></script>
-  <script defer src="js/video.js"></script>
+  <link rel="stylesheet" href="css/landing.css">
+  <script defer src="js/landing-bg.js"></script>
 </head>
 <body>
-  <!-- Capa decorativa fija con el fondo WebP comprimido -->
-  <div class="retro-collage-decor" aria-hidden="true"></div>
-
-  <!-- Cabecera con marca W2K y dispatcher de ventanas -->
-  <header class="w2k-shell-header">
-    <h1 class="w2k-brand-title"><span class="fx-rainbow">NIGHTCORE</span> MAKER</h1>
-    <nav id="windowDispatcher" class="w2k-dispatcher" aria-label="Dispatcher de ventanas">
-      <button type="button" id="btnTabAudio" class="w2k-task-btn is-focused" data-window-target="audio" aria-pressed="true">Nightcore</button>
-      <button type="button" id="btnTabVideo" class="w2k-task-btn is-minimized" data-window-target="video" aria-pressed="false">Video (Experimental)</button>
-      <button type="button" id="btnResetWindows" class="w2k-btn w2k-reset-layout-btn">Ordenar ventanas</button>
-    </nav>
-  </header>
-
-  <!-- Escritorio principal con ventanas flotantes y arrastrables tipo Windows 2000 -->
-  <main id="desktopWorkspace" class="w2k-desktop-area">
-    <!-- Ventana 1: Audio Nightcore / Speedup -->
-    <section id="tabAudio" class="w2k-window is-focused" data-window-id="audio" aria-label="Audio Nightcore y Speedup">
-      <div class="w2k-titlebar" data-drag-window="audio">
-        <span class="w2k-titlebar-text">Nightcore.exe</span>
-        <div class="w2k-titlebar-controls">
-          <button type="button" class="w2k-win-btn" data-win-minimize="audio" aria-label="Minimizar ventana de audio">_</button>
-          <button type="button" class="w2k-win-btn" data-win-expand="audio" aria-label="Expandir o restaurar ventana de audio">[x]</button>
-        </div>
+  <!-- Contenedor principal en columna centrada estilo portal retro 2008 -->
+  <div class="portal-shell">
+    <!-- Cabecera del portal con marca y acceso directo al estudio -->
+    <header class="portal-header">
+      <div class="portal-brand">
+        <h1 class="portal-title"><span class="fx-rainbow">NIGHTCORE</span> MAKER</h1>
       </div>
+    </header>
 
-      <div class="w2k-window-body">
-        <h2>Audio <span class="fx-wave">Nightcore</span></h2>
-
-        <fieldset>
-          <legend>1. Archivo de audio (MP3, WAV, OGG)</legend>
-          <div>
-            <label for="audioFileInput">Elegir archivo de audio:</label>
-            <input type="file" id="audioFileInput" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg">
-          </div>
-          <p>Archivo: <strong id="audioFileName">Ninguno cargado todavía</strong></p>
-          <p>
-            Duración original: <strong id="audioOrigDuration">00:00</strong> |
-            Duración estimada Nightcore: <strong id="audioAdjDuration">00:00</strong>
-          </p>
-        </fieldset>
-
-        <fieldset>
-          <legend>2. Velocidad y tono</legend>
-          <div>
-            <label for="rateSlider">Velocidad:</label>
-            <input type="range" id="rateSlider" min="1.00" max="1.50" step="0.05" value="1.00">
-            <strong id="rateValue">1.00x</strong>
-          </div>
-          <p id="naturalPitchInfo">Tono natural por velocidad: +0.00 semitonos (1.00x)</p>
-          <div>
-            <button type="button" id="rateModeBtn">Cambiar modo del slider</button>
-            <span id="rateModeLabel">Modo actual: Pasos (0.05x)</span>
-          </div>
-          <div>
-            <span>Presets rápidos:</span>
-            <button type="button" class="rate-preset" data-rate="1.05">1.05x</button>
-            <button type="button" class="rate-preset" data-rate="1.10">1.10x</button>
-            <button type="button" class="rate-preset" data-rate="1.20">1.20x</button>
-            <button type="button" class="rate-preset" data-rate="1.25">1.25x</button>
-            <button type="button" class="rate-preset" data-rate="1.30">1.30x</button>
-            <button type="button" class="rate-preset" data-rate="1.40">1.40x</button>
-            <button type="button" id="rateResetBtn">Reset (1.00x)</button>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>3. Volumen y reproducción</legend>
-          <div>
-            <label for="volumeSlider">Volumen:</label>
-            <input type="range" id="volumeSlider" min="0" max="100" step="10" value="100">
-            <strong id="volumeValue">100%</strong>
-            <button type="button" id="muteBtn">Silenciar</button>
-          </div>
-          <div>
-            <button type="button" id="volumeModeBtn">Cambiar modo del slider</button>
-            <span id="volumeModeLabel">Modo actual: Pasos (10%)</span>
-          </div>
-          <div>
-            <button type="button" id="playBtn">Reproducir</button>
-            <button type="button" id="pauseBtn">Pausar</button>
-            <button type="button" id="stopBtn">Detener</button>
-            <span id="playbackTimeLabel">00:00 / 00:00</span>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>3b. Controles avanzados</legend>
-          <details id="audioAdvancedDetails">
-            <summary>Controles avanzados de audio</summary>
-            <div>
-              <label for="reverbSlider">Reverberación:</label>
-              <input type="range" id="reverbSlider" min="0" max="100" step="10" value="0">
-              <strong id="reverbValue">0% (Apagada)</strong>
-              <button type="button" id="reverbModeBtn">Cambiar modo del slider</button>
-              <span id="reverbModeLabel">Modo actual: Pasos (10%)</span>
-            </div>
-            <div>
-              <button type="button" id="resetAudioAdvancedBtn">Restaurar controles</button>
-            </div>
-          </details>
-        </fieldset>
-
-        <fieldset>
-          <legend>4. Exportar</legend>
-          <div>
-            <label for="wavFileNameInput">Nombre del archivo:</label>
-            <input type="text" id="wavFileNameInput" value="nightcore - mi cancion">
-            <span>.wav</span>
-            <button type="button" id="wavRestoreNameBtn">Restaurar nombre sugerido</button>
-            <button type="button" id="exportWavBtn">Exportar</button>
-          </div>
-        </fieldset>
+    <!-- Hero protagonista con rostro anime en assets/bg y acceso directo -->
+    <section class="portal-hero" aria-label="Bienvenida">
+      <div class="portal-hero-content">
+        <span class="portal-tag">AUDIO Y VIDEO EN TU NAVEGADOR</span>
+        <h2 class="portal-hero-quote">Cualquiera puede hacer nightcore y eso es lo que lo hace tan divertido.</h2>
       </div>
-      <div class="w2k-resize-grip" data-resize-window="audio" aria-hidden="true"></div>
     </section>
 
-    <!-- Ventana 2: Video (Experimental) -->
-    <section id="tabVideo" class="w2k-window is-inactive" data-window-id="video" aria-label="Video Experimental" hidden>
-      <div class="w2k-titlebar" data-drag-window="video">
-        <span class="w2k-titlebar-text">Video.exe</span>
-        <div class="w2k-titlebar-controls">
-          <button type="button" class="w2k-win-btn" data-win-minimize="video" aria-label="Minimizar ventana de video">_</button>
-          <button type="button" class="w2k-win-btn" data-win-expand="video" aria-label="Expandir o restaurar ventana de video">[x]</button>
-        </div>
+    <!-- Cinta marquee ligera con bucle infinito de NIGHTCORE! -->
+    <div class="portal-marquee" aria-label="Banner Nightcore">
+      <div class="portal-marquee-track">
+        <span class="portal-marquee-group">
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+        </span>
+        <span class="portal-marquee-group" aria-hidden="true">
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+          <span class="portal-marquee-word fx-rainbow">NIGHTCORE!</span>
+        </span>
       </div>
+    </div>
 
-      <div class="w2k-window-body">
-        <h2>Video</h2>
+    <!-- Seccion unica en grid roto con fondo animado en canvas para bloques 01 a 04 -->
+    <section class="portal-cards-stage" aria-label="Funciones e informacion">
+      <canvas id="landingBgCanvas" class="portal-cards-canvas" aria-hidden="true"></canvas>
 
-        <fieldset>
-          <legend>1. Fondo(de preferencia algo anime bro)</legend>
-          <div>
-            <label for="whQueryInput">Búsqueda (tags/texto):</label>
-            <input type="text" id="whQueryInput" value="retro" placeholder="ej. anime, retro, night, 90s">
-            <span>Filtro: Todo público</span>
+      <div class="portal-broken-grid">
+        <article class="portal-box portal-card-1">
+          <div class="portal-box-head">01 // AUDIO</div>
+          <div class="portal-box-body">
+            <h3>Acelera tu cancion y se feliz :D</h3>
+            <p>Sube tu archivo de audio, mueve la velocidad a tu gusto y descarga tu mezcla sin instalar nada :3.</p>
+            <a href="studio.html" class="portal-card-link">CREA</a>
           </div>
-          <div>
-            <span>Categorías:</span>
-            <label><input type="checkbox" id="catGeneral"> General</label>
-            <label><input type="checkbox" id="catAnime" checked> Anime (por defecto)</label>
-            <label><input type="checkbox" id="catPeople"> Personas</label>
-            <label for="whSortSelect">Orden:</label>
-            <select id="whSortSelect">
-              <option value="relevance">Relevancia</option>
-              <option value="date_added">Más nuevos</option>
-              <option value="toplist">Top del sitio</option>
-            </select>
-          </div>
-          <div>
-            <button type="button" id="whSearchBtn">Buscar fondos</button>
-            <button type="button" id="whShineBtn"><span class="fx-rainbow">SHINE!!!!</span></button>
-          </div>
-          <p id="whStatusText">Pulsa Buscar fondos o <span class="fx-rainbow">SHINE!!!!</span> para traer wallpapers de 5 en 5 :D</p>
-          <div id="whGallery"></div>
-          <div>
-            <button type="button" id="whPrevBtn" disabled>Anterior (5)</button>
-            <span id="whPageInfo">Página 0 de 0</span>
-            <button type="button" id="whNextBtn" disabled>Siguiente (5)</button>
-          </div>
-          <hr>
-          <div>
-            <label for="localImageInput">O sube una imagen local de tu PC:</label>
-            <input type="file" id="localImageInput" accept="image/*">
-          </div>
-          <p>Fondo seleccionado: <strong id="selectedImageInfo">Ninguno</strong></p>
-        </fieldset>
+        </article>
 
-        <fieldset>
-          <legend>2. Pista de audio para el video</legend>
-          <div>
-            <label>
-              <input type="radio" name="videoAudioSource" value="reuse" checked>
-              Reutilizar audio cargado en Pestaña 1
-            </label>
-            <label>
-              <input type="radio" name="videoAudioSource" value="custom">
-              Subir otro audio solo para el video
-            </label>
+        <article class="portal-box portal-card-2">
+          <div class="portal-box-head">02 // VIDEO</div>
+          <div class="portal-box-body">
+            <h3>Ademas de acelerarla, hazle un video! (≧◡≦)</h3>
+            <p>Elige un fondo, escribe el titulo de tu joya y graba un video :D.</p>
+            <a href="studio.html?tab=video" class="portal-card-link">CREAAAAA</a>
           </div>
-          <div>
-            <label>
-              <input type="checkbox" id="videoUseTab1Rate" checked>
-              Aplicar velocidad y efectos Nightcore de Pestaña 1 (si reutilizas audio)
-            </label>
-          </div>
-          <div id="videoCustomAudioRow" hidden>
-            <label for="videoAudioInput">Subir audio para video (MP3, WAV, OGG):</label>
-            <input type="file" id="videoAudioInput" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg">
-          </div>
-          <p>Audio del video: <strong id="videoAudioInfo">Usando el de Pestaña 1 (ninguno cargado todavía)</strong></p>
-        </fieldset>
+        </article>
 
-        <fieldset>
-          <legend>3. Calidad de video y detección de hardware</legend>
-          <div>
-            <label for="videoQualitySelect">Calidad de salida:</label>
-            <select id="videoQualitySelect">
-              <option value="480p">480p (854x480 - estilo YouTube clásico)</option>
-              <option value="720p" selected>720p (1280x720 - equilibrado)</option>
-              <option value="1080p">1080p (1920x1080 - Full HD)</option>
-            </select>
+        <article id="about" class="portal-box portal-card-3">
+          <div class="portal-box-head">03 // COMO FUNCIONA</div>
+          <div class="portal-box-body">
+            <h3>Simple y directo en tu navegador</h3>
+            <ul class="portal-list">
+              <li><strong>Musica mas rapida:</strong> Al subir la velocidad de tu pista, el tono sube de forma natural.</li>
+              <li><strong>Video sin programas:</strong> Juntas una imagen con tu audio acelerado, pones titulo y el efecto, y se graba el video directo en pantalla.</li>
+              <li><strong>Todo local:</strong> Tu musica no se sube a ningun servidor externo; todo pasa en tu propia compu/celu.</li>
+            </ul>
           </div>
-          <p id="hardwareHint">Analizando tu PC para recomendar calidad...</p>
-        </fieldset>
+        </article>
 
-        <fieldset>
-          <legend>3b. Controles avanzados</legend>
-          <details id="videoAdvancedDetails">
-            <summary>Controles avanzados de video</summary>
-            <div>
-              <label for="barCountSlider">Cantidad de barras:</label>
-              <input type="range" id="barCountSlider" min="16" max="64" step="8" value="32">
-              <strong id="barCountValue">32 barras</strong>
-              <button type="button" id="barCountModeBtn">Cambiar modo del slider</button>
-              <span id="barCountModeLabel">Modo actual: Pasos (8)</span>
+        <article class="portal-box portal-card-4">
+          <div class="portal-box-head">04 // TQM WALLHAVEN</div>
+          <div class="portal-box-body">
+            <h3>Gracias a Wallhaven por los fondos</h3>
+            <p>Un agradecimiento especial a <a href="https://wallhaven.cc/" target="_blank" rel="noopener noreferrer" class="portal-text-link">Wallhaven</a> por la coleccion de fondos e imagenes de todo tipo, son los mejores :333.</p>
+            <p>Si ya tienes tu propia imagen guardada, tambien puedes cargarla directo desde tu equipo.</p>
+            <div class="portal-badges" aria-label="Sellos retro">
+              <span class="retro-stamp">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" fill="#2ef2b8"/></svg>
+                NO COOKIES
+              </span>
+              <span class="retro-stamp">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><polygon points="5,1 9,9 1,9" fill="#ae66ff"/></svg>
+                TU PC BROU
+              </span>
+              <span class="retro-stamp">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#8affdc"/></svg>
+                <span class="fx-wave">¯\_(ツ)_/¯</span>
+              </span>
             </div>
-            <div>
-              <label for="titleFontSelect">Letra del título:</label>
-              <select id="titleFontSelect">
-                <option value="trebuchet" selected>Clásica YouTube (Trebuchet)</option>
-                <option value="impact">Gruesa llamativa (Impact)</option>
-                <option value="pixel">Retro cuadrada (Lucida)</option>
-                <option value="comic">Forera 2008 (Comic Sans)</option>
-                <option value="georgia">Elegante (Georgia)</option>
-              </select>
-              <label for="titleColorInput">Color del título:</label>
-              <input type="color" id="titleColorInput" value="#ffffff">
-            </div>
-            <div>
-              <label for="vizStyleSelect">Estilo del ritmo:</label>
-              <select id="vizStyleSelect">
-                <option value="bars" selected>Barras clásicas</option>
-                <option value="wave">Onda retro</option>
-                <option value="both">Barras + Onda</option>
-                <option value="none">Solo imagen y título</option>
-              </select>
-            </div>
-            <div>
-              <span>Efectos retro:</span>
-              <label><input type="checkbox" id="fxBeatPulseCheck" checked> Pulso suave al ritmo</label>
-              <label><input type="checkbox" id="fxScanlinesCheck"> Rayitas de tele retro</label>
-              <label><input type="checkbox" id="fxRetroGlowCheck"> Destello de color al ritmo</label>
-            </div>
-            <div>
-              <label for="fxIntensitySlider">Intensidad del efecto visual:</label>
-              <input type="range" id="fxIntensitySlider" min="0" max="200" step="25" value="100">
-              <strong id="fxIntensityValue">100%</strong>
-              <button type="button" id="fxIntensityModeBtn">Cambiar modo del slider</button>
-              <span id="fxIntensityModeLabel">Modo actual: Pasos (25%)</span>
-            </div>
-            <div>
-              <label for="brightnessSlider">Brillo de imagen:</label>
-              <input type="range" id="brightnessSlider" min="50" max="150" step="10" value="100">
-              <strong id="brightnessValue">100%</strong>
-              <button type="button" id="brightnessModeBtn">Cambiar modo del slider</button>
-              <span id="brightnessModeLabel">Modo actual: Pasos (10%)</span>
-            </div>
-            <div>
-              <label for="contrastSlider">Contraste de imagen:</label>
-              <input type="range" id="contrastSlider" min="50" max="150" step="10" value="100">
-              <strong id="contrastValue">100%</strong>
-              <button type="button" id="contrastModeBtn">Cambiar modo del slider</button>
-              <span id="contrastModeLabel">Modo actual: Pasos (10%)</span>
-            </div>
-            <div>
-              <label for="vignetteSlider">Viñeta suave:</label>
-              <input type="range" id="vignetteSlider" min="0" max="100" step="10" value="0">
-              <strong id="vignetteValue">0%</strong>
-              <button type="button" id="vignetteModeBtn">Cambiar modo del slider</button>
-              <span id="vignetteModeLabel">Modo actual: Pasos (10%)</span>
-            </div>
-            <div>
-              <label for="videoFormatSelect">Formato del video:</label>
-              <select id="videoFormatSelect"></select>
-            </div>
-            <p id="videoFormatHint">Revisando en qué formato puede guardar video tu navegador...</p>
-            <div>
-              <button type="button" id="resetVideoAdvancedBtn">Restaurar controles</button>
-            </div>
-          </details>
-        </fieldset>
-
-        <fieldset>
-          <legend>4. Vista previa y grabación de video (Experimental)</legend>
-          <canvas id="videoCanvas" width="1280" height="720"></canvas>
-          <div>
-            <label for="videoFileNameInput">Nombre del video:</label>
-            <input type="text" id="videoFileNameInput" value="nightcore - mi cancion">
-            <button type="button" id="videoRestoreNameBtn">Restaurar nombre sugerido</button>
-            <button type="button" id="videoPreviewBtn">Vista previa con audio</button>
-            <button type="button" id="videoStopPreviewBtn">Detener vista previa</button>
-            <button type="button" id="exportVideoBtn">Grabar y exportar video (Experimental)</button>
           </div>
-        </fieldset>
+        </article>
       </div>
-      <div class="w2k-resize-grip" data-resize-window="video" aria-hidden="true"></div>
     </section>
-  </main>
 
-  <!-- Mascota Chibi con globo de texto pixelado adaptable conectado al estado principal -->
-  <aside id="chibiCompanion" class="chibi-companion" data-mood="normal" aria-label="Mascota Chibi">
-    <div id="chibiBubble" class="pixel-bubble" data-error="false">
-      <div class="pixel-bubble-frame">
-        <div class="pixel-edge-row">
-          <div class="pixel-corner pixel-corner-tl"></div>
-          <div class="pixel-edge-top-bar"></div>
-          <div class="pixel-corner pixel-corner-tr"></div>
-        </div>
-        <div class="pixel-bubble-middle">
-          <div class="pixel-side-left"></div>
-          <div class="pixel-bubble-content">
-            <p id="statusBox" role="status" aria-live="polite">Bienvenido bro :D Sube un temazo MP3, WAV u OGG para empezar.</p>
-          </div>
-          <div class="pixel-side-right"></div>
-        </div>
-        <div class="pixel-edge-row">
-          <div class="pixel-corner pixel-corner-bl"></div>
-          <div class="pixel-edge-bottom-bar"></div>
-          <div class="pixel-corner pixel-corner-br"></div>
-        </div>
-      </div>
-      <div class="pixel-bubble-tail" aria-hidden="true">
-        <div class="pixel-tail-step-1"></div>
-        <div class="pixel-tail-step-2"></div>
-        <div class="pixel-tail-step-3"></div>
-      </div>
-    </div>
-
-    <div id="chibiStage" class="chibi-stage">
-      <div id="chibiAvatarSlot" class="chibi-avatar-slot">
-        <img id="chibiSprite" src="assets/chibi/chibi-idle.webp" alt="Mascota Chibi">
-        <span id="chibiPlaceholderLabel" hidden>CHIBI // READY</span>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Modal pequeño de progreso paso a paso compartido por WAV y Video -->
-  <dialog id="progressModal" class="w2k-modal" aria-labelledby="modalTitle">
-    <h3 id="modalTitle" class="w2k-modal-titlebar">Procesando...</h3>
-    <div class="w2k-modal-body">
-      <p id="modalStep">Paso 1/3: Preparando todo...</p>
-      <progress id="modalProgress" max="100" value="0"></progress>
-      <p id="modalDetail">Espera un momento, porfa :D</p>
-      <div>
-        <button type="button" id="modalCancelBtn">Cancelar</button>
-        <button type="button" id="modalCloseBtn" hidden>Cerrar</button>
-      </div>
-    </div>
-  </dialog>
+    <!-- Pie de pagina clasico sobrio -->
+    <footer class="portal-footer">
+      <span>nightcoreMaker, hecho por Zhailox :D</span>
+    </footer>
+  </div>
 </body>
 </html>
