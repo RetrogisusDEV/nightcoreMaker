@@ -17,56 +17,61 @@ function sendJsonError(int $statusCode, string $message): void
     exit;
 }
 
-function releaseConcurrencyLock($lockHandle): void
-{
-    if (is_resource($lockHandle)) {
-        flock($lockHandle, LOCK_UN);
-        fclose($lockHandle);
-    }
-}
-
-function enforceRateLimitAndConcurrency(string $bucket, int $maxRequestsPerMinute, int $maxConcurrent)
+function enforceRateLimitAndConcurrency(string $bucket, int $maxRequestsPerMinute, int $maxConcurrent): void
 {
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
     $ipHash = hash('sha256', $ip . '_' . $bucket);
-    $tempDir = sys_get_temp_dir();
-
     $minuteWindow = (int) floor(time() / 60);
-    $rateFile = $tempDir . '/rl_' . $ipHash . '_' . $minuteWindow . '.lock';
 
-    $fpRate = @fopen($rateFile, 'c+');
-    if ($fpRate !== false && flock($fpRate, LOCK_EX)) {
-        $count = (int) stream_get_contents($fpRate);
-        if ($count >= $maxRequestsPerMinute) {
-            flock($fpRate, LOCK_UN);
-            fclose($fpRate);
+    if (function_exists('apcu_inc') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN)) {
+        $rateKey = 'rl_' . $ipHash . '_' . $minuteWindow;
+        $count = apcu_inc($rateKey, 1, $success, 60);
+        if (!$success) {
+            apcu_add($rateKey, 1, 60);
+            $count = 1;
+        }
+        if ($count > $maxRequestsPerMinute) {
             sendJsonError(429, 'Estás pidiendo fondos muy rápido. Espera un minuto e intenta de nuevo.');
         }
-        ftruncate($fpRate, 0);
-        rewind($fpRate);
-        fwrite($fpRate, (string) ($count + 1));
-        flock($fpRate, LOCK_UN);
-        fclose($fpRate);
-    }
 
-    $acquiredSlot = null;
-    for ($slot = 1; $slot <= $maxConcurrent; $slot++) {
-        $slotFile = $tempDir . '/conc_' . $bucket . '_slot_' . $slot . '.lock';
-        $fpSlot = @fopen($slotFile, 'c');
-        if ($fpSlot !== false && flock($fpSlot, LOCK_EX | LOCK_NB)) {
-            $acquiredSlot = $fpSlot;
-            break;
+        $concKey = 'conc_' . $bucket;
+        $active = apcu_inc($concKey, 1, $concSuccess, 20);
+        if (!$concSuccess) {
+            apcu_add($concKey, 1, 20);
+            $active = 1;
         }
-        if ($fpSlot !== false) {
-            fclose($fpSlot);
+        if ($active > $maxConcurrent) {
+            apcu_dec($concKey);
+            sendJsonError(503, 'El servidor está descargando otros fondos ahora mismo. Intenta en unos segundos.');
         }
+        register_shutdown_function(static function () use ($concKey): void {
+            if (function_exists('apcu_dec')) {
+                apcu_dec($concKey);
+            }
+        });
+        return;
     }
 
-    if ($acquiredSlot === null) {
-        sendJsonError(503, 'El servidor está descargando otros fondos ahora mismo. Intenta en unos segundos.');
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start([
+            'cookie_httponly' => true,
+            'cookie_samesite' => 'Strict',
+            'use_strict_mode' => true
+        ]);
     }
 
-    return $acquiredSlot;
+    $sessionKey = 'rl_' . $bucket;
+    if (!isset($_SESSION[$sessionKey]) || !is_array($_SESSION[$sessionKey]) || ($_SESSION[$sessionKey]['w'] ?? 0) !== $minuteWindow) {
+        $_SESSION[$sessionKey] = ['w' => $minuteWindow, 'c' => 0];
+    }
+
+    $_SESSION[$sessionKey]['c']++;
+    $currentCount = $_SESSION[$sessionKey]['c'];
+    session_write_close();
+
+    if ($currentCount > $maxRequestsPerMinute) {
+        sendJsonError(429, 'Estás pidiendo fondos muy rápido. Espera un minuto e intenta de nuevo.');
+    }
 }
 
 /* Ejecuta una petición GET con cURL hacia Wallhaven validando extensión y timeout */
@@ -142,7 +147,7 @@ function fetchRemoteWithCurl(string $url, int $timeoutSeconds, int $maxBytes): a
 /* Atiende búsqueda en Wallhaven filtrando únicamente los parámetros permitidos */
 function handleSearch(): void
 {
-    $concurrencyLock = enforceRateLimitAndConcurrency('wallhaven_search', 30, 5);
+    enforceRateLimitAndConcurrency('wallhaven_search', 30, 5);
 
     $allowedKeys = ['q', 'categories', 'purity', 'sorting', 'seed', 'page'];
     $params = [];
@@ -170,8 +175,6 @@ function handleSearch(): void
     $targetUrl = 'https://wallhaven.cc?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     $result = fetchRemoteWithCurl($targetUrl, 10, MAX_SEARCH_BYTES);
 
-    releaseConcurrencyLock($concurrencyLock);
-
     header('Content-Type: application/json; charset=utf-8');
     http_response_code($result['status'] >= 200 ? $result['status'] : 502);
     echo $result['body'];
@@ -181,11 +184,10 @@ function handleSearch(): void
 /* Atiende descarga segura de imágenes solo desde dominios oficiales de Wallhaven */
 function handleImage(): void
 {
-    $concurrencyLock = enforceRateLimitAndConcurrency('wallhaven_img', 15, 3);
+    enforceRateLimitAndConcurrency('wallhaven_img', 15, 3);
 
     $rawUrl = isset($_GET['url']) && is_string($_GET['url']) ? trim($_GET['url']) : '';
     if ($rawUrl === '' || strlen($rawUrl) > 512) {
-        releaseConcurrencyLock($concurrencyLock);
         sendJsonError(400, 'Falta elegir qué fondo quieres descargar o el enlace es inválido.');
     }
 
@@ -195,7 +197,6 @@ function handleImage(): void
         isset($parts['user'], $parts['pass'], $parts['port'], $parts['fragment']) ||
         !isset($parts['scheme'], $parts['host'], $parts['path'])
     ) {
-        releaseConcurrencyLock($concurrencyLock);
         sendJsonError(403, 'Formato de enlace no permitido por seguridad.');
     }
 
@@ -209,14 +210,11 @@ function handleImage(): void
         !in_array($host, $allowedHosts, true) ||
         !preg_match('#^/(full|lg|orig|small)/[a-z0-9]{2}/(wallhaven-)?[a-z0-9]+\.(jpg|jpeg|png|webp)$#i', $path)
     ) {
-        releaseConcurrencyLock($concurrencyLock);
         sendJsonError(403, 'Solo permitimos traer fondos oficiales de Wallhaven por seguridad.');
     }
 
     $cleanUrl = 'https://' . $host . $path;
     $result = fetchRemoteWithCurl($cleanUrl, 15, MAX_IMAGE_BYTES);
-
-    releaseConcurrencyLock($concurrencyLock);
 
     if ($result['status'] < 200 || $result['status'] >= 300) {
         sendJsonError(502, 'Wallhaven no nos dejó bajar esa imagen ahora mismo. Prueba eligiendo otro fondo o sube uno de tu PC.');
