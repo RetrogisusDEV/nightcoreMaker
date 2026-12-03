@@ -13,65 +13,46 @@ function sendJsonError(int $statusCode, string $message): void
 {
     http_response_code($statusCode);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE);
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     exit;
 }
 
 function enforceRateLimitAndConcurrency(string $bucket, int $maxRequestsPerMinute, int $maxConcurrent): void
 {
+    if (!function_exists('apcu_inc') || !filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN)) {
+        return;
+    }
+
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
     $ipHash = hash('sha256', $ip . '_' . $bucket);
     $minuteWindow = (int) floor(time() / 60);
 
-    if (function_exists('apcu_inc') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN)) {
-        $rateKey = 'rl_' . $ipHash . '_' . $minuteWindow;
-        $count = apcu_inc($rateKey, 1, $success, 60);
-        if (!$success) {
-            apcu_add($rateKey, 1, 60);
-            $count = 1;
-        }
-        if ($count > $maxRequestsPerMinute) {
-            sendJsonError(429, 'Estás pidiendo fondos muy rápido. Espera un minuto e intenta de nuevo.');
-        }
-
-        $concKey = 'conc_' . $bucket;
-        $active = apcu_inc($concKey, 1, $concSuccess, 20);
-        if (!$concSuccess) {
-            apcu_add($concKey, 1, 20);
-            $active = 1;
-        }
-        if ($active > $maxConcurrent) {
-            apcu_dec($concKey);
-            sendJsonError(503, 'El servidor está descargando otros fondos ahora mismo. Intenta en unos segundos.');
-        }
-        register_shutdown_function(static function () use ($concKey): void {
-            if (function_exists('apcu_dec')) {
-                apcu_dec($concKey);
-            }
-        });
-        return;
+    $rateKey = 'rl_' . $ipHash . '_' . $minuteWindow;
+    $count = apcu_inc($rateKey, 1, $success, 60);
+    if (!$success) {
+        apcu_add($rateKey, 1, 60);
+        $count = 1;
     }
-
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start([
-            'cookie_httponly' => true,
-            'cookie_samesite' => 'Strict',
-            'use_strict_mode' => true
-        ]);
-    }
-
-    $sessionKey = 'rl_' . $bucket;
-    if (!isset($_SESSION[$sessionKey]) || !is_array($_SESSION[$sessionKey]) || ($_SESSION[$sessionKey]['w'] ?? 0) !== $minuteWindow) {
-        $_SESSION[$sessionKey] = ['w' => $minuteWindow, 'c' => 0];
-    }
-
-    $_SESSION[$sessionKey]['c']++;
-    $currentCount = $_SESSION[$sessionKey]['c'];
-    session_write_close();
-
-    if ($currentCount > $maxRequestsPerMinute) {
+    if ($count > $maxRequestsPerMinute) {
         sendJsonError(429, 'Estás pidiendo fondos muy rápido. Espera un minuto e intenta de nuevo.');
     }
+
+    $concKey = 'conc_' . $bucket;
+    $active = apcu_inc($concKey, 1, $concSuccess, 20);
+    if (!$concSuccess) {
+        apcu_add($concKey, 1, 20);
+        $active = 1;
+    }
+    if ($active > $maxConcurrent) {
+        apcu_dec($concKey);
+        sendJsonError(503, 'El servidor está descargando otros fondos ahora mismo. Intenta en unos segundos.');
+    }
+    register_shutdown_function(static function () use ($concKey): void {
+        if (function_exists('apcu_dec')) {
+            apcu_dec($concKey);
+        }
+    });
 }
 
 /* Ejecuta una petición GET con cURL hacia Wallhaven validando extensión y timeout */
@@ -175,9 +156,15 @@ function handleSearch(): void
     $targetUrl = 'https://wallhaven.cc?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     $result = fetchRemoteWithCurl($targetUrl, 10, MAX_SEARCH_BYTES);
 
+    $decoded = json_decode($result['body'], true);
+    if (!is_array($decoded)) {
+        sendJsonError(502, 'La respuesta de Wallhaven no tiene un formato válido.');
+    }
+
     header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
     http_response_code($result['status'] >= 200 ? $result['status'] : 502);
-    echo $result['body'];
+    echo json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     exit;
 }
 
@@ -194,7 +181,7 @@ function handleImage(): void
     $parts = parse_url($rawUrl);
     if (
         $parts === false ||
-        isset($parts['user'], $parts['pass'], $parts['port'], $parts['fragment']) ||
+        isset($parts['user'], $parts['pass'], $parts['port'], $parts['fragment'], $parts['query']) ||
         !isset($parts['scheme'], $parts['host'], $parts['path'])
     ) {
         sendJsonError(403, 'Formato de enlace no permitido por seguridad.');
@@ -203,17 +190,25 @@ function handleImage(): void
     $scheme = strtolower($parts['scheme']);
     $host = strtolower($parts['host']);
     $path = $parts['path'];
-    $allowedHosts = ['w.wallhaven.cc', 'th.wallhaven.cc'];
 
-    if (
-        $scheme !== 'https' ||
-        !in_array($host, $allowedHosts, true) ||
-        !preg_match('#^/(full|lg|orig|small)/[a-z0-9]{2}/(wallhaven-)?[a-z0-9]+\.(jpg|jpeg|png|webp)$#i', $path)
-    ) {
+    if ($scheme !== 'https') {
         sendJsonError(403, 'Solo permitimos traer fondos oficiales de Wallhaven por seguridad.');
     }
 
-    $cleanUrl = 'https://' . $host . $path;
+    if ($host === 'w.wallhaven.cc') {
+        $safeHost = 'w.wallhaven.cc';
+    } elseif ($host === 'th.wallhaven.cc') {
+        $safeHost = 'th.wallhaven.cc';
+    } else {
+        sendJsonError(403, 'Solo permitimos traer fondos oficiales de Wallhaven por seguridad.');
+    }
+
+    if (!preg_match('#^/(full|lg|orig|small)/([a-z0-9]{2})/((?:wallhaven-)?[a-z0-9]+\.(?:jpg|jpeg|png|webp))$#i', $path, $matches)) {
+        sendJsonError(403, 'Solo permitimos traer fondos oficiales de Wallhaven por seguridad.');
+    }
+
+    $safePath = '/' . strtolower($matches[1]) . '/' . strtolower($matches[2]) . '/' . $matches[3];
+    $cleanUrl = 'https://' . $safeHost . $safePath;
     $result = fetchRemoteWithCurl($cleanUrl, 15, MAX_IMAGE_BYTES);
 
     if ($result['status'] < 200 || $result['status'] >= 300) {
@@ -221,13 +216,19 @@ function handleImage(): void
     }
 
     $mime = strtolower(trim(explode(';', $result['contentType'])[0]));
-    $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!in_array($mime, $allowedMimes, true)) {
+    if ($mime === 'image/jpeg') {
+        $safeMime = 'image/jpeg';
+    } elseif ($mime === 'image/png') {
+        $safeMime = 'image/png';
+    } elseif ($mime === 'image/webp') {
+        $safeMime = 'image/webp';
+    } else {
         sendJsonError(502, 'Ese enlace no devolvió una imagen válida. Prueba con otro fondo.');
     }
 
-    header('Access-Control-Allow-Origin: *');
-    header('Content-Type: ' . $mime);
+    header('Content-Type: ' . $safeMime);
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Security-Policy: default-src \'none\'');
     header('Cache-Control: public, max-age=3600');
     echo $result['body'];
     exit;
