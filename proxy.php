@@ -203,7 +203,7 @@ function handleSearch(): void
         $params['page'] = (string) $page;
     }
 
-    $targetUrl = 'https://wallhaven.cc?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+    $targetUrl = 'https://wallhaven.cc/api/v1/search?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     $result = fetchRemoteWithCurl($targetUrl, 10, MAX_SEARCH_BYTES);
 
     $decoded = json_decode($result['body'], true);
