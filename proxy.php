@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /* Evita que avisos o warnings HTML contaminen respuestas JSON o binarias */
-ini_set('display_errors', '0');
+ini_set('display_errors', '1');
 ini_set('memory_limit', '64M');
 set_time_limit(25);
 
