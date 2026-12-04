@@ -413,7 +413,7 @@
 
     const candidates = [
       { mime: 'video/webm;codecs=av01.0.05M.08,opus', label: 'Video .WEBM/AV1 (Maxima calidad/compresion - Requiere equipo moderno)' },
-      { mime: 'video/webm;codecs=vp9,opus', label: 'Video .WEBM/VP9 (Alta calidad - recomendado)' },
+      { mime: 'video/webm;codecs=vp9.00.10.08,opus', label: 'Video .WEBM/VP9 (Alta calidad para equipos modernos)' },
       { mime: 'video/webm;codecs=vp8,opus', label: 'Video .WEBM/VP8 (codec Ligero para Equipos modestos)' },
       { mime: 'video/webm', label: 'Video .WEBM (Estándar)' },
       { mime: 'video/mp4;codecs=avc1,mp4a', label: 'Video .MP4/AVC (Compatibilidad universal)' },
@@ -433,18 +433,32 @@
     return supported;
   }
 
+  /* Obtener compartibilidad con decodificacion por Hardware */
+  function getSupportedVideoDecoding() {
+    let decosupported;
+    const supportAV1 = {type: 'file',video: {contentType: 'video/mp4; codecs="av01.0.08M.08"',width: 1920, height: 1080, bitrate: 5500000, framerate: 60}};
+    const supportVP9 = {type: 'file',video: {contentType: 'video/mp4; codecs="vp9.00.10.08"',width: 1920, height: 1080, bitrate: 5500000, framerate: 60}};
+    const sav = await navigator.mediaCapabilities.decodingInfo(supportAV1);
+    const svp = await navigator.mediaCapabilities.decodingInfo(supportVP9);
+    if(sav.supported & svp.supported) {decosupported="0"}
+    else if (!sav.support & svp.support) {decosupport="2"} 
+    else if (!sav.support & !svp.support) {decosupport="4"}
+    return decosupported;
+  }
+
   /* Inicializa el selector de formatos nativos y la nota explicativa de compatibilidad */
   function initSupportedVideoFormats() {
     const selectEl = document.getElementById('videoFormatSelect');
     const hintEl = document.getElementById('videoFormatHint');
     const supported = getSupportedVideoFormats();
+    const decodingsupported = getsupportedVideoDecoding()
 
     if (selectEl) {
       selectEl.innerHTML = '';
       const autoOpt = document.createElement('option');
       autoOpt.value = 'auto';
       autoOpt.textContent = supported.length > 0
-        ? 'Automático (' + supported[0].label + ')'
+        ? 'Automático (' + supported[decodingsupported].label + ')'
         : 'Este navegador no puede grabar video todavía';
       selectEl.appendChild(autoOpt);
 
