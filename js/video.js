@@ -1,3 +1,4 @@
+
 /* Apartado experimental de video: hardware, canvas reactivo, efectos y MediaRecorder */
 (function () {
   window.NC = window.NC || {};
@@ -461,18 +462,19 @@
   }
 
   /* Inicializa el selector de formatos nativos y la nota explicativa de compatibilidad */
-  function initSupportedVideoFormats() {
+  async function initSupportedVideoFormats() {
     const selectEl = document.getElementById('videoFormatSelect');
     const hintEl = document.getElementById('videoFormatHint');
     const supported = getSupportedVideoFormats();
-    const decodingindex = await getSupportedVideoDecoding();
+    const decodingIndex = await getSupportedVideoDecoding();
 
     if (selectEl) {
       selectEl.innerHTML = '';
       const autoOpt = document.createElement('option');
+	  const bf = supported[decodingIndex] || supported[0];
       autoOpt.value = 'auto';
       autoOpt.textContent = supported.length > 0
-        ? 'Automático (' + supported[decodingindex].label + ')'
+        ? 'Automático (' + bf.label + ')'
         : 'Este navegador no puede grabar video todavía';
       selectEl.appendChild(autoOpt);
 
