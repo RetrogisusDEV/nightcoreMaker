@@ -993,7 +993,7 @@
 
     drawFrame(null);
     try {
-      const testCtx = canvas.getContext('2d');
+      const testCtx = canvas.getContext('2d', { willReadFrequently: true });
       testCtx.getImageData(0, 0, 1, 1);
     } catch (err) {
       state.canvasTainted = true;
