@@ -84,6 +84,15 @@ function enforceAtomicThrottle(int $bucketId, int $maxRequestsPerMinute, int $ma
         }
     }
 
+    $remoteAddr = $_SERVER['REMOTE_ADDR'] ?? '';
+    if (
+        PHP_OS_FAMILY === 'Windows'
+        && ($remoteAddr === '127.0.0.1' || $remoteAddr === '::1')
+    ) {
+        usleep(100000);
+        return;
+    }
+
     sendJsonError(503, 'El limitador de recursos del servidor no está disponible.');
 }
 
@@ -275,21 +284,19 @@ function handleImage(): void
     } else {
         sendJsonError(502, 'Ese enlace no devolvió una imagen válida. Prueba con otro fondo.');
     }
-header('Content-Type: ' . $safeMime);
-header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'none'");
-header('Cache-Control: public, max-age=3600');
-echo $result['body'];
-exit;
-}
-
+    header('Content-Type: ' . $safeMime);
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'");
+    header('Cache-Control: public, max-age=3600');
+    echo $result['body'];
+    exit;
+    }
 /* Enruta la petición entrante según el parámetro action */
 $action = isset($_GET['action']) && is_string($_GET['action']) ? $_GET['action'] : '';
-
-if ($action === 'search') {
-handleSearch();
-} elseif ($action === 'image') {
-handleImage();
-} else {
-sendJsonError(400, 'Pedido no reconocido. Prueba recargando la página.');
+    if ($action === 'search') {
+        handleSearch();
+    } elseif ($action === 'image') {
+        handleImage();
+    } else {
+    sendJsonError(400, 'Pedido no reconocido. Prueba recargando la página.');
 }
