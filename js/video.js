@@ -412,10 +412,11 @@
     }
 
     const candidates = [
-      { mime: 'video/webm;codecs=vp9,opus', label: 'Video .WEBM (Alta calidad - recomendado)' },
-      { mime: 'video/webm;codecs=vp8,opus', label: 'Video .WEBM (Ligero para PCs modestas)' },
+      { mime: 'video/webm;codecs=av01.0.05M.08,opus', label: 'Video .WEBM/AV1 (Maxima calidad/compresion - Requiere equipo moderno)' },
+      { mime: 'video/webm;codecs=vp9,opus', label: 'Video .WEBM/VP9 (Alta calidad - recomendado)' },
+      { mime: 'video/webm;codecs=vp8,opus', label: 'Video .WEBM/VP8 (codec Ligero para Equipos modestos)' },
       { mime: 'video/webm', label: 'Video .WEBM (Estándar)' },
-      { mime: 'video/mp4;codecs=avc1,mp4a', label: 'Video .MP4 (Compatible directo)' },
+      { mime: 'video/mp4;codecs=avc1,mp4a', label: 'Video .MP4/AVC (Compatibilidad universal)' },
       { mime: 'video/mp4', label: 'Video .MP4 (Estándar)' }
     ];
 
