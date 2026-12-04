@@ -438,7 +438,6 @@
     if (!('mediaCapabilities' in navigator) || typeof navigator.mediaCapabilities.decodingInfo !== 'function') {
     return 4;
   }
-    let decosupported;
     const supportAV1 = {type: 'file',video: {contentType: 'video/mp4; codecs="av01.0.08M.08"',width: 1920, height: 1080, bitrate: 5500000, framerate: 60}};
     const supportVP9 = {type: 'file',video: {contentType: 'video/mp4; codecs="vp09.00.10.08"',width: 1920, height: 1080, bitrate: 5500000, framerate: 60}};
     try {
@@ -466,7 +465,7 @@
     const selectEl = document.getElementById('videoFormatSelect');
     const hintEl = document.getElementById('videoFormatHint');
     const supported = getSupportedVideoFormats();
-    const decodingindex = await getsupportedVideoDecoding();
+    const decodingindex = await getSupportedVideoDecoding();
 
     if (selectEl) {
       selectEl.innerHTML = '';
